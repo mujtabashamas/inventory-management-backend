@@ -1,0 +1,102 @@
+const { EntitySchema } = require("typeorm");
+
+module.exports = new EntitySchema({
+  name: "User",
+  tableName: "users",
+  columns: {
+    id: {
+      primary: true,
+      type: "uuid",
+      generated: "uuid"
+    },
+    email: {
+      type: "varchar",
+      length: 255,
+      unique: true,
+      nullable: false
+    },
+    password: {
+      type: "varchar",
+      length: 255,
+      nullable: false
+    },
+    firstName: {
+      type: "varchar",
+      length: 100,
+      nullable: true
+    },
+    lastName: {
+      type: "varchar",
+      length: 100,
+      nullable: true
+    },
+    username: {
+      type: "varchar",
+      length: 50,
+      unique: true,
+      nullable: true
+    },
+    bio: {
+      type: "text",
+      nullable: true
+    },
+    image: {
+      type: "varchar",
+      length: 500,
+      nullable: true
+    },
+    dateOfBirth: {
+      type: "date",
+      nullable: true
+    },
+    phone: {
+      type: "varchar",
+      length: 20,
+      nullable: true
+    },
+    address: {
+      type: "jsonb",
+      nullable: true
+    },
+    preferences: {
+      type: "jsonb",
+      nullable: true,
+      default: {}
+    },
+    isPublic: {
+      type: "boolean",
+      default: true
+    },
+    isActive: {
+      type: "boolean",
+      default: true
+    },
+    isVerified: {
+      type: "boolean",
+      default: false
+    },
+    lastLogin: {
+      type: "timestamp",
+      nullable: true
+    },
+    createdAt: {
+      type: "timestamp",
+      default: () => "CURRENT_TIMESTAMP"
+    },
+    updatedAt: {
+      type: "timestamp",
+      default: () => "CURRENT_TIMESTAMP",
+      onUpdate: "CURRENT_TIMESTAMP"
+    }
+  },
+  indices: [
+    {
+      name: "IDX_USER_EMAIL",
+      columns: ["email"]
+    },
+    {
+      name: "IDX_USER_USERNAME",
+      columns: ["username"]
+    }
+  ]
+});

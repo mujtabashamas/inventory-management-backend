@@ -81,6 +81,24 @@ module.exports = new EntitySchema({
       type: "timestamp",
       default: () => "CURRENT_TIMESTAMP",
       onUpdate: "CURRENT_TIMESTAMP"
+    },
+    resetPasswordToken: {
+      type: "varchar",
+      length: 255,
+      nullable: true
+    },
+    resetPasswordExpires: {
+      type: "timestamp",
+      nullable: true
+    },
+    emailVerificationToken: {
+      type: "varchar",
+      length: 255,
+      nullable: true
+    },
+    emailVerificationExpires: {
+      type: "timestamp",
+      nullable: true
     }
   },
   indices: [

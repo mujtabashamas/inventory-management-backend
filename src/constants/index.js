@@ -6,6 +6,12 @@ module.exports = {
   JWT_SECRET: process.env.JWT_SECRET || 'your-super-secret-jwt-key',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
 
+  // Password Reset
+  RESET_PASSWORD_EXPIRES_IN: 10 * 60 * 1000, // 10 minutes in milliseconds
+
+  // Email Verification
+  EMAIL_VERIFICATION_EXPIRES_IN: 24 * 60 * 60 * 1000, // 24 hours in milliseconds
+
   // CORS
   CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:3000',
 

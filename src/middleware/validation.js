@@ -69,9 +69,46 @@ const validateProfile = [
   handleValidationErrors
 ];
 
+const validateForgotPassword = [
+  body("email")
+    .isEmail()
+    .normalizeEmail()
+    .withMessage("Please provide a valid email"),
+  handleValidationErrors
+];
+
+const validateResetPassword = [
+  body("token")
+    .notEmpty()
+    .withMessage("Reset token is required"),
+  body("password")
+    .isLength({ min: 6 })
+    .withMessage("Password must be at least 6 characters long"),
+  handleValidationErrors
+];
+
+const validateVerifyEmail = [
+  body("token")
+    .notEmpty()
+    .withMessage("Verification token is required"),
+  handleValidationErrors
+];
+
+const validateResendVerification = [
+  body("email")
+    .isEmail()
+    .normalizeEmail()
+    .withMessage("Please provide a valid email"),
+  handleValidationErrors
+];
+
 module.exports = {
   validateRegister,
   validateLogin,
   validateProfile,
+  validateForgotPassword,
+  validateResetPassword,
+  validateVerifyEmail,
+  validateResendVerification,
   handleValidationErrors
 };

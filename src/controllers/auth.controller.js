@@ -1,7 +1,9 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
+const emailService = require("../services/email.service");
 const CONSTANTS = require("../constants");
 
 const generateToken = (id) => {
@@ -30,14 +32,29 @@ const register = async (req, res, next) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
+    // Generate email verification token
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
+
     // Create user with profile data
     const user = userRepository.create({
       email,
       password: hashedPassword,
       firstName: firstName || null,
       lastName: lastName || null,
+      emailVerificationToken: verificationToken,
+      emailVerificationExpires: verificationExpiry,
+      isVerified: false
     });
     const savedUser = await userRepository.save(user);
+
+    // Send verification email
+    const emailResult = await emailService.sendEmailVerification(savedUser.email, verificationToken);
+
+    if (!emailResult.success) {
+      console.error('Failed to send verification email:', emailResult.error);
+      // Don't fail registration if email fails, just log it
+    }
 
     // Generate token
     const token = generateToken(savedUser.id);
@@ -51,7 +68,7 @@ const register = async (req, res, next) => {
     });
 
     res.status(201).json({
-      message: "User registered successfully",
+      message: "User registered successfully. Please check your email to verify your account.",
       data: {
         token,
         user: {
@@ -61,7 +78,8 @@ const register = async (req, res, next) => {
           lastName: savedUser.lastName,
           username: savedUser.username,
           isVerified: savedUser.isVerified
-        }
+        },
+        emailSent: emailResult.success
       },
       error: null
     });
@@ -191,9 +209,258 @@ const logout = async (req, res, next) => {
   }
 };
 
+const forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    const userRepository = AppDataSource.getRepository(User);
+
+    // Find user by email
+    const user = await userRepository.findOne({ where: { email } });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found with this email",
+        data: false,
+        error: "User not found"
+      });
+    }
+
+    // Generate reset token
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const resetTokenExpiry = new Date(Date.now() + CONSTANTS.RESET_PASSWORD_EXPIRES_IN);
+
+    // Save reset token to user
+    user.resetPasswordToken = resetToken;
+    user.resetPasswordExpires = resetTokenExpiry;
+    await userRepository.save(user);
+
+    // Send password reset email
+    const emailResult = await emailService.sendPasswordResetEmail(user.email, resetToken);
+
+    if (!emailResult.success) {
+      console.error('Failed to send password reset email:', emailResult.error);
+      return res.status(500).json({
+        message: "Failed to send password reset email",
+        data: false,
+        error: "Email service error"
+      });
+    }
+
+    res.status(200).json({
+      message: "Password reset email sent successfully",
+      data: {
+        email: user.email,
+        expiresAt: resetTokenExpiry
+      },
+      error: null
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resetPassword = async (req, res, next) => {
+  try {
+    const { token, password } = req.body;
+
+    if (!token || !password) {
+      return res.status(400).json({
+        message: "Token and password are required",
+        data: false,
+        error: "Token and password are required"
+      });
+    }
+
+    const userRepository = AppDataSource.getRepository(User);
+
+    // Find user by reset token
+    const user = await userRepository.findOne({
+      where: { resetPasswordToken: token }
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        message: "Invalid or expired reset token",
+        data: false,
+        error: "Invalid or expired reset token"
+      });
+    }
+
+    // Check if token is expired
+    if (user.resetPasswordExpires < new Date()) {
+      // Clear expired token
+      user.resetPasswordToken = null;
+      user.resetPasswordExpires = null;
+      await userRepository.save(user);
+
+      return res.status(400).json({
+        message: "Reset token has expired",
+        data: false,
+        error: "Reset token has expired"
+      });
+    }
+
+    // Hash new password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    // Update user password and clear reset token
+    user.password = hashedPassword;
+    user.resetPasswordToken = null;
+    user.resetPasswordExpires = null;
+    await userRepository.save(user);
+
+    res.status(200).json({
+      message: "Password reset successful",
+      data: true,
+      error: null
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const verifyEmail = async (req, res, next) => {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({
+        message: "Verification token is required",
+        data: false,
+        error: "Verification token is required"
+      });
+    }
+
+    const userRepository = AppDataSource.getRepository(User);
+
+    // Find user by verification token
+    const user = await userRepository.findOne({
+      where: { emailVerificationToken: token }
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        message: "Invalid or expired verification token",
+        data: false,
+        error: "Invalid or expired verification token"
+      });
+    }
+
+    // Check if token is expired
+    if (user.emailVerificationExpires < new Date()) {
+      // Clear expired token
+      user.emailVerificationToken = null;
+      user.emailVerificationExpires = null;
+      await userRepository.save(user);
+
+      return res.status(400).json({
+        message: "Verification token has expired",
+        data: false,
+        error: "Verification token has expired"
+      });
+    }
+
+    // Verify user and clear verification token
+    user.isVerified = true;
+    user.emailVerificationToken = null;
+    user.emailVerificationExpires = null;
+    await userRepository.save(user);
+
+    res.status(200).json({
+      message: "Email verified successfully",
+      data: {
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          isVerified: user.isVerified
+        }
+      },
+      error: null
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resendVerification = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        message: "Email is required",
+        data: false,
+        error: "Email is required"
+      });
+    }
+
+    const userRepository = AppDataSource.getRepository(User);
+
+    // Find user by email
+    const user = await userRepository.findOne({ where: { email } });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found with this email",
+        data: false,
+        error: "User not found"
+      });
+    }
+
+    // Check if user is already verified
+    if (user.isVerified) {
+      return res.status(400).json({
+        message: "Email is already verified",
+        data: false,
+        error: "Email is already verified"
+      });
+    }
+
+    // Generate new verification token
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
+
+    // Update user with new verification token
+    user.emailVerificationToken = verificationToken;
+    user.emailVerificationExpires = verificationExpiry;
+    await userRepository.save(user);
+
+    // Send verification email
+    const emailResult = await emailService.sendEmailVerification(user.email, verificationToken);
+
+    if (!emailResult.success) {
+      console.error('Failed to send verification email:', emailResult.error);
+      return res.status(500).json({
+        message: "Failed to send verification email",
+        data: false,
+        error: "Email service error"
+      });
+    }
+
+    res.status(200).json({
+      message: "Verification email sent successfully",
+      data: {
+        email: user.email,
+        expiresAt: verificationExpiry
+      },
+      error: null
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
   login,
   getMe,
-  logout
+  logout,
+  forgotPassword,
+  resetPassword,
+  verifyEmail,
+  resendVerification
 };

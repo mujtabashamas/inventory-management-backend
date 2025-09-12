@@ -5,7 +5,8 @@ const handleValidationErrors = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(CONSTANTS.HTTP_STATUS.BAD_REQUEST).json({
-      success: false,
+      message: "Validation failed",
+      data: false,
       error: "Validation failed",
       details: errors.array()
     });

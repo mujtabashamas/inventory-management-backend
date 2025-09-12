@@ -30,12 +30,6 @@ module.exports = new EntitySchema({
       length: 100,
       nullable: true
     },
-    username: {
-      type: "varchar",
-      length: 50,
-      unique: true,
-      nullable: true
-    },
     bio: {
       type: "text",
       nullable: true
@@ -93,10 +87,6 @@ module.exports = new EntitySchema({
     {
       name: "IDX_USER_EMAIL",
       columns: ["email"]
-    },
-    {
-      name: "IDX_USER_USERNAME",
-      columns: ["username"]
     }
   ]
 });

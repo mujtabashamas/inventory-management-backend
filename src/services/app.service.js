@@ -5,8 +5,6 @@ const morgan = require("morgan");
 const rateLimit = require("express-rate-limit");
 
 const CONSTANTS = require("../constants");
-const errorHandler = require("../middleware/errorHandler");
-const notFoundHandler = require("../middleware/notFoundHandler");
 
 // Import routes
 const authRoutes = require("../routes/auth.routes");
@@ -55,12 +53,6 @@ if (CONSTANTS.NODE_ENV === 'development') {
 // API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
-
-// 404 handler
-app.use(notFoundHandler);
-
-// Error handling middleware (should be last)
-app.use(errorHandler);
 
 const start = async () => {
   try {

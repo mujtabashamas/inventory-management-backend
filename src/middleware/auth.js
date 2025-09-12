@@ -12,8 +12,9 @@ const protect = async (req, res, next) => {
     }
 
     if (!token) {
-      return res.status(CONSTANTS.HTTP_STATUS.UNAUTHORIZED).json({
-        success: false,
+      return res.status(401).json({
+        message: "Not authorized to access this route",
+        data: false,
         error: "Not authorized to access this route"
       });
     }
@@ -27,15 +28,17 @@ const protect = async (req, res, next) => {
       });
 
       if (!user) {
-        return res.status(CONSTANTS.HTTP_STATUS.UNAUTHORIZED).json({
-          success: false,
+        return res.status(401).json({
+          message: "No user found with this token",
+          data: false,
           error: "No user found with this token"
         });
       }
 
       if (!user.isActive) {
-        return res.status(CONSTANTS.HTTP_STATUS.UNAUTHORIZED).json({
-          success: false,
+        return res.status(401).json({
+          message: "User account is deactivated",
+          data: false,
           error: "User account is deactivated"
         });
       }
@@ -43,8 +46,9 @@ const protect = async (req, res, next) => {
       req.user = user;
       next();
     } catch (err) {
-      return res.status(CONSTANTS.HTTP_STATUS.UNAUTHORIZED).json({
-        success: false,
+      return res.status(401).json({
+        message: "Not authorized to access this route",
+        data: false,
         error: "Not authorized to access this route"
       });
     }
@@ -56,8 +60,9 @@ const protect = async (req, res, next) => {
 const authorize = (...roles) => {
   return (req, res, next) => {
     if (!roles.includes(req.user.role)) {
-      return res.status(CONSTANTS.HTTP_STATUS.FORBIDDEN).json({
-        success: false,
+      return res.status(403).json({
+        message: `User role ${req.user.role} is not authorized to access this route`,
+        data: false,
         error: `User role ${req.user.role} is not authorized to access this route`
       });
     }

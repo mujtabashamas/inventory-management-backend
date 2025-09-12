@@ -12,21 +12,21 @@ const getProfile = async (req, res, next) => {
     });
 
     if (!user) {
-      return res.status(CONSTANTS.HTTP_STATUS.NOT_FOUND).json({
-        success: false,
+      return res.status(404).json({
+        message: "User not found",
+        data: false,
         error: "User not found"
       });
     }
 
-    res.status(CONSTANTS.HTTP_STATUS.OK).json({
-      success: true,
+    res.status(200).json({
+      message: "Profile fetched successfully",
       data: {
         user: {
           id: user.id,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
-          username: user.username,
           bio: user.bio,
           avatar: user.avatar,
           phone: user.phone,
@@ -35,7 +35,8 @@ const getProfile = async (req, res, next) => {
           preferences: user.preferences,
           isPublic: user.isPublic
         }
-      }
+      },
+      error: null
     });
   } catch (error) {
     next(error);
@@ -45,7 +46,7 @@ const getProfile = async (req, res, next) => {
 const updateProfile = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { firstName, lastName, username, bio, phone, dateOfBirth, address, preferences, isPublic } = req.body;
+    const { firstName, lastName, bio, phone, dateOfBirth, address, preferences, isPublic } = req.body;
 
     const userRepository = AppDataSource.getRepository(User);
 
@@ -55,30 +56,16 @@ const updateProfile = async (req, res, next) => {
     });
 
     if (!user) {
-      return res.status(CONSTANTS.HTTP_STATUS.NOT_FOUND).json({
-        success: false,
+      return res.status(404).json({
+        message: "User not found",
+        data: false,
         error: "User not found"
       });
-    }
-
-    // Check if username is taken by another user
-    if (username && username !== user.username) {
-      const existingUser = await userRepository.findOne({
-        where: { username }
-      });
-
-      if (existingUser && existingUser.id !== user.id) {
-        return res.status(CONSTANTS.HTTP_STATUS.CONFLICT).json({
-          success: false,
-          error: "Username is already taken"
-        });
-      }
     }
 
     // Update user fields
     if (firstName !== undefined) user.firstName = firstName;
     if (lastName !== undefined) user.lastName = lastName;
-    if (username !== undefined) user.username = username;
     if (bio !== undefined) user.bio = bio;
     if (phone !== undefined) user.phone = phone;
     if (dateOfBirth !== undefined) user.dateOfBirth = dateOfBirth;
@@ -88,8 +75,7 @@ const updateProfile = async (req, res, next) => {
 
     const updatedUser = await userRepository.save(user);
 
-    res.status(CONSTANTS.HTTP_STATUS.OK).json({
-      success: true,
+    res.status(200).json({
       message: "Profile updated successfully",
       data: {
         user: {
@@ -97,7 +83,6 @@ const updateProfile = async (req, res, next) => {
           email: updatedUser.email,
           firstName: updatedUser.firstName,
           lastName: updatedUser.lastName,
-          username: updatedUser.username,
           bio: updatedUser.bio,
           avatar: updatedUser.avatar,
           phone: updatedUser.phone,
@@ -106,7 +91,8 @@ const updateProfile = async (req, res, next) => {
           preferences: updatedUser.preferences,
           isPublic: updatedUser.isPublic
         }
-      }
+      },
+      error: null
     });
   } catch (error) {
     next(error);
@@ -129,7 +115,7 @@ const getUsers = async (req, res, next) => {
 
     if (search) {
       queryBuilder = queryBuilder.andWhere(
-        "(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.username ILIKE :search)",
+        "(user.firstName ILIKE :search OR user.lastName ILIKE :search)",
         { search: `%${search}%` }
       );
     }
@@ -145,14 +131,13 @@ const getUsers = async (req, res, next) => {
       id: user.id,
       firstName: user.firstName,
       lastName: user.lastName,
-      username: user.username,
       bio: user.bio,
       avatar: user.avatar,
       createdAt: user.createdAt
     }));
 
-    res.status(CONSTANTS.HTTP_STATUS.OK).json({
-      success: true,
+    res.status(200).json({
+      message: "Users fetched successfully",
       data: {
         users: publicUsers,
         pagination: {
@@ -163,7 +148,8 @@ const getUsers = async (req, res, next) => {
           hasNext: pageNum * limitNum < total,
           hasPrev: pageNum > 1
         }
-      }
+      },
+      error: null
     });
   } catch (error) {
     next(error);
@@ -180,16 +166,18 @@ const getUserById = async (req, res, next) => {
     });
 
     if (!user || !user.isActive) {
-      return res.status(CONSTANTS.HTTP_STATUS.NOT_FOUND).json({
-        success: false,
+      return res.status(404).json({
+        message: "User not found",
+        data: false,
         error: "User not found"
       });
     }
 
     // Only return public profiles or own profile
     if (!user.isPublic && user.id !== req.user.id) {
-      return res.status(CONSTANTS.HTTP_STATUS.FORBIDDEN).json({
-        success: false,
+      return res.status(403).json({
+        message: "Profile is private",
+        data: false,
         error: "Profile is private"
       });
     }
@@ -198,7 +186,6 @@ const getUserById = async (req, res, next) => {
       id: user.id,
       firstName: user.firstName,
       lastName: user.lastName,
-      username: user.username,
       bio: user.bio,
       avatar: user.avatar,
       createdAt: user.createdAt
@@ -214,11 +201,12 @@ const getUserById = async (req, res, next) => {
       userData.isPublic = user.isPublic;
     }
 
-    res.status(CONSTANTS.HTTP_STATUS.OK).json({
-      success: true,
+    res.status(200).json({
+      message: "User fetched successfully",
       data: {
         user: userData
-      }
+      },
+      error: null
     });
   } catch (error) {
     next(error);
@@ -236,8 +224,9 @@ const deleteProfile = async (req, res, next) => {
     });
 
     if (!user) {
-      return res.status(CONSTANTS.HTTP_STATUS.NOT_FOUND).json({
-        success: false,
+      return res.status(404).json({
+        message: "User not found",
+        data: false,
         error: "User not found"
       });
     }
@@ -246,12 +235,12 @@ const deleteProfile = async (req, res, next) => {
     user.isActive = false;
     await userRepository.save(user);
 
-    res.status(CONSTANTS.HTTP_STATUS.OK).json({
-      success: true,
+    res.status(200).json({
       message: "Profile deleted successfully",
       data: {
         userId
-      }
+      },
+      error: null
     });
   } catch (error) {
     next(error);

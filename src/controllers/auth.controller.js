@@ -12,28 +12,18 @@ const generateToken = (id) => {
 
 const register = async (req, res, next) => {
   try {
-    const { email, password, firstName, lastName, username, bio, phone } = req.body;
+    const { email, password, firstName, lastName } = req.body;
 
     const userRepository = AppDataSource.getRepository(User);
 
     // Check if user already exists
     const existingUser = await userRepository.findOne({ where: { email } });
     if (existingUser) {
-      return res.status(CONSTANTS.HTTP_STATUS.CONFLICT).json({
-        success: false,
+      return res.status(409).json({
+        message: "User already exists with this email",
+        data: false,
         error: "User already exists with this email"
       });
-    }
-
-    // Check if username is taken
-    if (username) {
-      const existingUsername = await userRepository.findOne({ where: { username } });
-      if (existingUsername) {
-        return res.status(CONSTANTS.HTTP_STATUS.CONFLICT).json({
-          success: false,
-          error: "Username is already taken"
-        });
-      }
     }
 
     // Hash password
@@ -46,18 +36,13 @@ const register = async (req, res, next) => {
       password: hashedPassword,
       firstName: firstName || null,
       lastName: lastName || null,
-      username: username || null,
-      bio: bio || null,
-      phone: phone || null
     });
-
     const savedUser = await userRepository.save(user);
 
     // Generate token
     const token = generateToken(savedUser.id);
 
-    res.status(CONSTANTS.HTTP_STATUS.CREATED).json({
-      success: true,
+    res.status(201).json({
       message: "User registered successfully",
       data: {
         token,
@@ -69,7 +54,8 @@ const register = async (req, res, next) => {
           username: savedUser.username,
           isVerified: savedUser.isVerified
         }
-      }
+      },
+      error: null
     });
   } catch (error) {
     next(error);
@@ -88,16 +74,18 @@ const login = async (req, res, next) => {
     });
 
     if (!user) {
-      return res.status(CONSTANTS.HTTP_STATUS.UNAUTHORIZED).json({
-        success: false,
+      return res.status(401).json({
+        message: "Invalid credentials",
+        data: false,
         error: "Invalid credentials"
       });
     }
 
     // Check if user is active
     if (!user.isActive) {
-      return res.status(CONSTANTS.HTTP_STATUS.UNAUTHORIZED).json({
-        success: false,
+      return res.status(401).json({
+        message: "Account is deactivated",
+        data: false,
         error: "Account is deactivated"
       });
     }
@@ -105,8 +93,9 @@ const login = async (req, res, next) => {
     // Check password
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
-      return res.status(CONSTANTS.HTTP_STATUS.UNAUTHORIZED).json({
-        success: false,
+      return res.status(401).json({
+        message: "Invalid credentials",
+        data: false,
         error: "Invalid credentials"
       });
     }
@@ -118,8 +107,7 @@ const login = async (req, res, next) => {
     // Generate token
     const token = generateToken(user.id);
 
-    res.status(CONSTANTS.HTTP_STATUS.OK).json({
-      success: true,
+    res.status(200).json({
       message: "Login successful",
       data: {
         token,
@@ -132,7 +120,8 @@ const login = async (req, res, next) => {
           isVerified: user.isVerified,
           lastLogin: user.lastLogin
         }
-      }
+      },
+      error: null
     });
   } catch (error) {
     next(error);
@@ -143,22 +132,22 @@ const getMe = async (req, res, next) => {
   try {
     const user = req.user;
 
-    res.status(CONSTANTS.HTTP_STATUS.OK).json({
-      success: true,
+    res.status(200).json({
+      message: "User fetched successfully",
       data: {
         user: {
           id: user.id,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
-          username: user.username,
           bio: user.bio,
           avatar: user.avatar,
           phone: user.phone,
           isVerified: user.isVerified,
           lastLogin: user.lastLogin
         }
-      }
+      },
+      error: null
     });
   } catch (error) {
     next(error);
@@ -169,9 +158,10 @@ const logout = async (req, res, next) => {
   try {
     // In a real application, you might want to blacklist the token
     // For now, we'll just send a success response
-    res.status(CONSTANTS.HTTP_STATUS.OK).json({
-      success: true,
-      message: "Logout successful"
+    res.status(200).json({
+      message: "Logout successful",
+      data: true,
+      error: null
     });
   } catch (error) {
     next(error);

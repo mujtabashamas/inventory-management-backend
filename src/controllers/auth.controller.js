@@ -42,6 +42,14 @@ const register = async (req, res, next) => {
     // Generate token
     const token = generateToken(savedUser.id);
 
+    // Set HTTP-only cookie
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+
     res.status(201).json({
       message: "User registered successfully",
       data: {
@@ -107,6 +115,14 @@ const login = async (req, res, next) => {
     // Generate token
     const token = generateToken(user.id);
 
+    // Set HTTP-only cookie
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+
     res.status(200).json({
       message: "Login successful",
       data: {
@@ -156,6 +172,13 @@ const getMe = async (req, res, next) => {
 
 const logout = async (req, res, next) => {
   try {
+    // Clear the HTTP-only cookie
+    res.clearCookie('token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict'
+    });
+
     // In a real application, you might want to blacklist the token
     // For now, we'll just send a success response
     res.status(200).json({

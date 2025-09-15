@@ -94,6 +94,18 @@ const validateVerifyEmail = [
   handleValidationErrors
 ];
 
+const validateVerifyLoginCode = [
+  body("email")
+    .isEmail()
+    .normalizeEmail()
+    .withMessage("Please provide a valid email"),
+  body("code")
+    .isLength({ min: 6, max: 6 })
+    .isNumeric()
+    .withMessage("Verification code must be a 6-digit number"),
+  handleValidationErrors
+];
+
 const validateResendVerification = [
   body("email")
     .isEmail()
@@ -109,6 +121,7 @@ module.exports = {
   validateForgotPassword,
   validateResetPassword,
   validateVerifyEmail,
+  validateVerifyLoginCode,
   validateResendVerification,
   handleValidationErrors
 };

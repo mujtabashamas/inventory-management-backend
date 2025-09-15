@@ -3,7 +3,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
-const emailService = require("../services/email.service");
+const { sendPasswordResetEmail, sendLoginVerificationEmail, sendEmailVerification, sendWelcomeEmail } = require("../services/email.service");
 const CONSTANTS = require("../constants");
 
 const generateToken = (id) => {
@@ -32,24 +32,18 @@ const register = async (req, res, next) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Generate email verification token
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
-
     // Create user with profile data
     const user = userRepository.create({
       email,
       password: hashedPassword,
       firstName: firstName || null,
       lastName: lastName || null,
-      emailVerificationToken: verificationToken,
-      emailVerificationExpires: verificationExpiry,
       isVerified: false
     });
     const savedUser = await userRepository.save(user);
 
     // Send verification email
-    const emailResult = await emailService.sendEmailVerification(savedUser.email, verificationToken);
+    const emailResult = await sendWelcomeEmail(savedUser.email, savedUser.firstName);
 
     if (!emailResult.success) {
       console.error('Failed to send verification email:', emailResult.error);
@@ -126,34 +120,40 @@ const login = async (req, res, next) => {
       });
     }
 
-    // Update last login
-    user.lastLogin = new Date();
-    await userRepository.save(user);
+    // Generate 6-digit verification code
+    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const verificationExpiry = new Date(Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN);
 
-    // Generate token
-    const token = generateToken(user.id);
-
-    // Set HTTP-only cookie
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    console.log('Initial login code generated:', {
+      email: user.email,
+      code: verificationCode,
+      expiresAt: verificationExpiry
     });
 
+    // Save verification code to user
+    user.loginVerificationCode = verificationCode;
+    user.loginVerificationExpires = verificationExpiry;
+    await userRepository.save(user);
+
+    console.log("Verification code:", verificationCode);
+    // Send login verification email
+    const emailResult = await sendLoginVerificationEmail(user.email, verificationCode);
+
+    if (!emailResult.success) {
+      console.error('Failed to send login verification email:', emailResult.error);
+      return res.status(500).json({
+        message: "Failed to send login verification email",
+        data: false,
+        error: "Email service error"
+      });
+    }
+
     res.status(200).json({
-      message: "Login successful",
+      message: "Login verification code sent to your email",
       data: {
-        token,
-        user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          username: user.username,
-          isVerified: user.isVerified,
-          lastLogin: user.lastLogin
-        }
+        email: user.email,
+        expiresAt: verificationExpiry,
+        requiresVerification: true
       },
       error: null
     });
@@ -190,11 +190,21 @@ const getMe = async (req, res, next) => {
 
 const logout = async (req, res, next) => {
   try {
-    // Clear the HTTP-only cookie
-    res.clearCookie('token', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict'
+    // Clear all possible auth-related cookies
+    const cookiesToClear = ['token', 'authtoken', 'auth-token', 'jwt'];
+
+    cookiesToClear.forEach(cookieName => {
+      res.clearCookie(cookieName, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict'
+      });
+
+      // Also clear without httpOnly in case there are client-side cookies
+      res.clearCookie(cookieName, {
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict'
+      });
     });
 
     // In a real application, you might want to blacklist the token
@@ -236,7 +246,7 @@ const forgotPassword = async (req, res, next) => {
     await userRepository.save(user);
 
     // Send password reset email
-    const emailResult = await emailService.sendPasswordResetEmail(user.email, resetToken);
+    const emailResult = await sendPasswordResetEmail(user.email, resetToken);
 
     if (!emailResult.success) {
       console.error('Failed to send password reset email:', emailResult.error);
@@ -321,62 +331,109 @@ const resetPassword = async (req, res, next) => {
   }
 };
 
-const verifyEmail = async (req, res, next) => {
+const verifyLoginCode = async (req, res, next) => {
   try {
-    const { token } = req.body;
+    const { email, code } = req.body;
 
-    if (!token) {
+    console.log('Verify login code attempt:', {
+      email,
+      code,
+      codeType: typeof code,
+      codeLength: code ? code.length : 0,
+      codeAsString: String(code)
+    });
+
+    if (!email || !code) {
       return res.status(400).json({
-        message: "Verification token is required",
+        message: "Email and verification code are required",
         data: false,
-        error: "Verification token is required"
+        error: "Email and verification code are required"
       });
     }
 
     const userRepository = AppDataSource.getRepository(User);
 
-    // Find user by verification token
+    // First, find user by email to check what code is stored
+    const userByEmail = await userRepository.findOne({ where: { email } });
+
+    if (userByEmail) {
+      console.log('User found:', {
+        email: userByEmail.email,
+        storedCode: userByEmail.loginVerificationCode,
+        codeExpiry: userByEmail.loginVerificationExpires,
+        currentTime: new Date(),
+        isExpired: userByEmail.loginVerificationExpires ? userByEmail.loginVerificationExpires < new Date() : 'no expiry set'
+      });
+    } else {
+      console.log('No user found with email:', email);
+    }
+
+    // Find user by email and verification code
     const user = await userRepository.findOne({
-      where: { emailVerificationToken: token }
+      where: {
+        email,
+        loginVerificationCode: code
+      }
     });
 
     if (!user) {
+      console.log('No user found with matching email and code');
       return res.status(400).json({
-        message: "Invalid or expired verification token",
+        message: "Invalid verification code",
         data: false,
-        error: "Invalid or expired verification token"
+        error: "Invalid verification code"
       });
     }
 
-    // Check if token is expired
-    if (user.emailVerificationExpires < new Date()) {
-      // Clear expired token
-      user.emailVerificationToken = null;
-      user.emailVerificationExpires = null;
+    // Check if code is expired
+    if (user.loginVerificationExpires < new Date()) {
+      console.log('Code expired:', {
+        expiry: user.loginVerificationExpires,
+        now: new Date(),
+        minutesAgo: Math.round((new Date() - user.loginVerificationExpires) / (1000 * 60))
+      });
+
+      // Clear expired code
+      user.loginVerificationCode = null;
+      user.loginVerificationExpires = null;
       await userRepository.save(user);
 
       return res.status(400).json({
-        message: "Verification token has expired",
+        message: "Verification code has expired",
         data: false,
-        error: "Verification token has expired"
+        error: "Verification code has expired"
       });
     }
 
-    // Verify user and clear verification token
-    user.isVerified = true;
-    user.emailVerificationToken = null;
-    user.emailVerificationExpires = null;
+    // Clear verification code and update last login
+    user.loginVerificationCode = null;
+    user.loginVerificationExpires = null;
+    user.lastLogin = new Date();
     await userRepository.save(user);
 
+    // Generate token
+    const token = generateToken(user.id);
+
+    // Set HTTP-only cookie
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+
     res.status(200).json({
-      message: "Email verified successfully",
+      message: "Login successful",
       data: {
+        token,
         user: {
           id: user.id,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
-          isVerified: user.isVerified
+          username: user.username,
+          isVerified: user.isVerified,
+          lastLogin: user.lastLogin
         }
       },
       error: null
@@ -386,7 +443,7 @@ const verifyEmail = async (req, res, next) => {
   }
 };
 
-const resendVerification = async (req, res, next) => {
+const resendLoginCode = async (req, res, next) => {
   try {
     const { email } = req.body;
 
@@ -400,7 +457,7 @@ const resendVerification = async (req, res, next) => {
 
     const userRepository = AppDataSource.getRepository(User);
 
-    // Find user by email
+    // Find user
     const user = await userRepository.findOne({ where: { email } });
 
     if (!user) {
@@ -411,38 +468,33 @@ const resendVerification = async (req, res, next) => {
       });
     }
 
-    // Check if user is already verified
-    if (user.isVerified) {
-      return res.status(400).json({
-        message: "Email is already verified",
-        data: false,
-        error: "Email is already verified"
-      });
-    }
+    // Generate new 6-digit code
+    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const verificationExpiry = new Date(Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN);
 
-    // Generate new verification token
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
+    console.log('Resending login code:', {
+      email: user.email,
+      newCode: verificationCode,
+      expiresAt: verificationExpiry
+    });
 
-    // Update user with new verification token
-    user.emailVerificationToken = verificationToken;
-    user.emailVerificationExpires = verificationExpiry;
+    user.loginVerificationCode = verificationCode;
+    user.loginVerificationExpires = verificationExpiry;
     await userRepository.save(user);
 
-    // Send verification email
-    const emailResult = await emailService.sendEmailVerification(user.email, verificationToken);
+    // Send login verification email
+    const emailResult = await sendLoginVerificationEmail(user.email, verificationCode);
 
     if (!emailResult.success) {
-      console.error('Failed to send verification email:', emailResult.error);
       return res.status(500).json({
-        message: "Failed to send verification email",
+        message: "Failed to send verification code",
         data: false,
         error: "Email service error"
       });
     }
 
     res.status(200).json({
-      message: "Verification email sent successfully",
+      message: "Verification code resent successfully",
       data: {
         email: user.email,
         expiresAt: verificationExpiry
@@ -454,6 +506,7 @@ const resendVerification = async (req, res, next) => {
   }
 };
 
+
 module.exports = {
   register,
   login,
@@ -461,6 +514,6 @@ module.exports = {
   logout,
   forgotPassword,
   resetPassword,
-  verifyEmail,
-  resendVerification
+  verifyLoginCode,
+  resendLoginCode
 };

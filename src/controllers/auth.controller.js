@@ -32,9 +32,9 @@ const register = async (req, res, next) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Generate email verification token
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
+  // Generate a 6-digit numeric email verification code
+  const verificationToken = Math.floor(100000 + Math.random() * 900000).toString(); // e.g. '483920'
+  const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
 
     // Create user with profile data
     const user = userRepository.create({
@@ -226,9 +226,9 @@ const forgotPassword = async (req, res, next) => {
       });
     }
 
-    // Generate reset token
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    const resetTokenExpiry = new Date(Date.now() + CONSTANTS.RESET_PASSWORD_EXPIRES_IN);
+  // Generate a 6-digit numeric reset code
+  const resetToken = Math.floor(100000 + Math.random() * 900000).toString();
+  const resetTokenExpiry = new Date(Date.now() + CONSTANTS.RESET_PASSWORD_EXPIRES_IN);
 
     // Save reset token to user
     user.resetPasswordToken = resetToken;
@@ -420,9 +420,9 @@ const resendVerification = async (req, res, next) => {
       });
     }
 
-    // Generate new verification token
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
+  // Generate a 6-digit numeric verification code for resend
+  const verificationToken = Math.floor(100000 + Math.random() * 900000).toString();
+  const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
 
     // Update user with new verification token
     user.emailVerificationToken = verificationToken;
@@ -454,6 +454,86 @@ const resendVerification = async (req, res, next) => {
   }
 };
 
+const verifyEmailCode = async (req, res, next) => {
+  try {
+    const { email, code } = req.body;
+
+    if (!email || !code) {
+      return res.status(400).json({
+        message: "Email and verification code are required",
+        data: false,
+        error: "Email and verification code are required"
+      });
+    }
+
+    const userRepository = AppDataSource.getRepository(User);
+
+    // Find user by email
+    const user = await userRepository.findOne({ where: { email } });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found with this email",
+        data: false,
+        error: "User not found"
+      });
+    }
+
+    // Ensure there is a verification token to compare
+    if (!user.emailVerificationToken) {
+      return res.status(400).json({
+        message: "No verification token found for this user",
+        data: false,
+        error: "No verification token"
+      });
+    }
+
+    // Compare code (stored token) and check expiry
+    if (user.emailVerificationToken !== code) {
+      return res.status(400).json({
+        message: "Invalid verification code",
+        data: false,
+        error: "Invalid verification code"
+      });
+    }
+
+    if (user.emailVerificationExpires < new Date()) {
+      // Clear expired token
+      user.emailVerificationToken = null;
+      user.emailVerificationExpires = null;
+      await userRepository.save(user);
+
+      return res.status(400).json({
+        message: "Verification code has expired",
+        data: false,
+        error: "Verification code has expired"
+      });
+    }
+
+    // Verify user and clear verification token
+    user.isVerified = true;
+    user.emailVerificationToken = null;
+    user.emailVerificationExpires = null;
+    await userRepository.save(user);
+
+    res.status(200).json({
+      message: "Email verified successfully",
+      data: {
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          isVerified: user.isVerified
+        }
+      },
+      error: null
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
   login,
@@ -462,5 +542,7 @@ module.exports = {
   forgotPassword,
   resetPassword,
   verifyEmail,
-  resendVerification
+  resendVerification,
+  verifyEmailCode
 };
+

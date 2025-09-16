@@ -6,6 +6,16 @@ const User = require("../entities/user.entity");
 const { sendPasswordResetEmail, sendLoginVerificationEmail, sendEmailVerification, sendWelcomeEmail } = require("../services/email.service");
 const CONSTANTS = require("../constants");
 
+/*************  ✨ Windsurf Command ⭐  *************/
+/**
+ * Generates a JSON Web Token (JWT) for a given user ID.
+ * @param {number} id - The user ID to generate a token for.
+ * @returns {string} A JSON Web Token (JWT) containing the user ID.
+ * @example
+ * const token = generateToken(1);
+ * // token is now a JWT containing the user ID 1
+ */
+/*******  00000000-0000-0000-0000-000000000000  *******/
 const generateToken = (id) => {
   return jwt.sign({ id }, CONSTANTS.JWT_SECRET, {
     expiresIn: CONSTANTS.JWT_EXPIRES_IN,
@@ -584,6 +594,61 @@ const verifyEmailCode = async (req, res, next) => {
   }
 };
 
+const resendVerification = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({
+        message: "Email is required",
+        data: false,
+        error: "Email is required"
+      });
+    }
+    const userRepository = AppDataSource.getRepository(User);
+    const user = await userRepository.findOne({ where: { email } });
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found with this email",
+        data: false,
+        error: "User not found"
+      });
+    }
+    if (user.isVerified) {
+      return res.status(400).json({
+        message: "Email is already verified",
+        data: false,
+        error: "Email is already verified"
+      });
+    }
+    // Generate a new 6-digit numeric email verification code
+    const verificationToken = Math.floor(100000 + Math.random() * 900000).toString(); // e.g. '483920'
+    const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
+    user.emailVerificationToken = verificationToken;
+    user.emailVerificationExpires = verificationExpiry;
+    await userRepository.save(user);
+    // Send verification email
+    const emailResult = await sendEmailVerification(user.email, verificationToken);
+    if (!emailResult.success) {
+      console.error('Failed to send verification email:', emailResult.error);
+      return res.status(500).json({
+        message: "Failed to send verification email",
+        data: false,
+        error: "Email service error"
+      });
+    }
+    res.status(200).json({
+      message: "Verification email resent successfully",
+      data: {
+        email: user.email,
+        expiresAt: verificationExpiry
+      },
+      error: null
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
   login,
@@ -591,7 +656,6 @@ module.exports = {
   logout,
   forgotPassword,
   resetPassword,
-  verifyEmail,
   resendVerification,
   verifyEmailCode
 };

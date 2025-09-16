@@ -3,7 +3,7 @@ const router = express.Router();
 
 const { register, login, getMe, logout, forgotPassword, resetPassword, verifyEmail, resendVerification, verifyEmailCode } = require("../controllers/auth.controller");
 const { protect } = require("../middleware/auth");
-const { validateRegister, validateLogin, validateForgotPassword, validateResetPassword, validateVerifyEmail, validateResendVerification } = require("../middleware/validation");
+const { validateRegister, validateLogin, validateForgotPassword, validateResetPassword, validateVerifyLoginCode } = require("../middleware/validation");
 
 // Public routes
 router.post("/register", validateRegister, register);

@@ -3,7 +3,12 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
-const { sendPasswordResetEmail, sendLoginVerificationEmail, sendEmailVerification, sendWelcomeEmail } = require("../services/email.service");
+const {
+  sendPasswordResetEmail,
+  sendLoginVerificationEmail,
+  sendEmailVerification,
+  sendWelcomeEmail,
+} = require("../services/email.service");
 const CONSTANTS = require("../constants");
 
 /*************  ✨ Windsurf Command ⭐  *************/
@@ -34,7 +39,7 @@ const register = async (req, res, next) => {
       return res.status(409).json({
         message: "User already exists with this email",
         data: false,
-        error: "User already exists with this email"
+        error: "User already exists with this email",
       });
     }
 
@@ -42,9 +47,13 @@ const register = async (req, res, next) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-  // Generate a 6-digit numeric email verification code
-  const verificationToken = Math.floor(100000 + Math.random() * 900000).toString(); // e.g. '483920'
-  const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
+    // Generate a 6-digit numeric email verification code
+    const verificationToken = Math.floor(
+      100000 + Math.random() * 900000
+    ).toString(); // e.g. '483920'
+    const verificationExpiry = new Date(
+      Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN
+    );
 
     // Create user with profile data
     const user = userRepository.create({
@@ -52,15 +61,18 @@ const register = async (req, res, next) => {
       password: hashedPassword,
       firstName: firstName || null,
       lastName: lastName || null,
-      isVerified: false
+      isVerified: false,
     });
     const savedUser = await userRepository.save(user);
 
     // Send verification email
-    const emailResult = await sendWelcomeEmail(savedUser.email, savedUser.firstName);
+    const emailResult = await sendWelcomeEmail(
+      savedUser.email,
+      savedUser.firstName
+    );
 
     if (!emailResult.success) {
-      console.error('Failed to send verification email:', emailResult.error);
+      console.error("Failed to send verification email:", emailResult.error);
       // Don't fail registration if email fails, just log it
     }
 
@@ -68,15 +80,16 @@ const register = async (req, res, next) => {
     const token = generateToken(savedUser.id);
 
     // Set HTTP-only cookie
-    res.cookie('token', token, {
+    res.cookie("token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
     res.status(201).json({
-      message: "User registered successfully. Please check your email to verify your account.",
+      message:
+        "User registered successfully. Please check your email to verify your account.",
       data: {
         token,
         user: {
@@ -85,11 +98,11 @@ const register = async (req, res, next) => {
           firstName: savedUser.firstName,
           lastName: savedUser.lastName,
           username: savedUser.username,
-          isVerified: savedUser.isVerified
+          isVerified: savedUser.isVerified,
         },
-        emailSent: emailResult.success
+        emailSent: emailResult.success,
       },
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -104,14 +117,14 @@ const login = async (req, res, next) => {
 
     // Find user
     const user = await userRepository.findOne({
-      where: { email }
+      where: { email },
     });
 
     if (!user) {
       return res.status(401).json({
         message: "Invalid credentials",
         data: false,
-        error: "Invalid credentials"
+        error: "Invalid credentials",
       });
     }
 
@@ -120,7 +133,7 @@ const login = async (req, res, next) => {
       return res.status(401).json({
         message: "Account is deactivated",
         data: false,
-        error: "Account is deactivated"
+        error: "Account is deactivated",
       });
     }
 
@@ -130,46 +143,75 @@ const login = async (req, res, next) => {
       return res.status(401).json({
         message: "Invalid credentials",
         data: false,
-        error: "Invalid credentials"
+        error: "Invalid credentials",
       });
     }
 
-    // Generate 6-digit verification code
-    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const verificationExpiry = new Date(Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN);
+    if (!user.isVerified) {
+      // Generate 6-digit verification code
+      const verificationCode = Math.floor(
+        100000 + Math.random() * 900000
+      ).toString();
+      const verificationExpiry = new Date(
+        Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN
+      );
 
-    console.log('Initial login code generated:', {
-      email: user.email,
-      code: verificationCode,
-      expiresAt: verificationExpiry
+      console.log("Initial login code generated:", {
+        email: user.email,
+        code: verificationCode,
+        expiresAt: verificationExpiry,
+      });
+
+      // Save verification code to users
+      user.loginVerificationCode = verificationCode;
+      user.loginVerificationExpires = verificationExpiry;
+      await userRepository.save(user);
+
+      console.log("Verification code:", verificationCode);
+      // Send login verification email
+      const emailResult = await sendLoginVerificationEmail(
+        user.email,
+        verificationCode
+      );
+
+      if (!emailResult.success) {
+        console.error(
+          "Failed to send login verification email:",
+          emailResult.error
+        );
+        return res.status(500).json({
+          message: "Failed to send login verification email",
+          data: false,
+          error: "Email service error",
+        });
+      }
+    }
+    // Generate token
+    const token = generateToken(user.id);
+
+    // Set HTTP-only cookie
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
-    // Save verification code to user
-    user.loginVerificationCode = verificationCode;
-    user.loginVerificationExpires = verificationExpiry;
-    await userRepository.save(user);
-
-    console.log("Verification code:", verificationCode);
-    // Send login verification email
-    const emailResult = await sendLoginVerificationEmail(user.email, verificationCode);
-
-    if (!emailResult.success) {
-      console.error('Failed to send login verification email:', emailResult.error);
-      return res.status(500).json({
-        message: "Failed to send login verification email",
-        data: false,
-        error: "Email service error"
-      });
-    }
-
-    res.status(200).json({
-      message: "Login verification code sent to your email",
+    res.status(201).json({
+      message:
+        "User registered successfully. Please check your email to verify your account.",
       data: {
-        email: user.email,
-        expiresAt: verificationExpiry,
-        requiresVerification: true
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          username: user.username,
+          isVerified: user.isVerified,
+        }
       },
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -192,10 +234,10 @@ const getMe = async (req, res, next) => {
           avatar: user.avatar,
           phone: user.phone,
           isVerified: user.isVerified,
-          lastLogin: user.lastLogin
-        }
+          lastLogin: user.lastLogin,
+        },
       },
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -205,19 +247,19 @@ const getMe = async (req, res, next) => {
 const logout = async (req, res, next) => {
   try {
     // Clear all possible auth-related cookies
-    const cookiesToClear = ['token', 'authtoken', 'auth-token', 'jwt'];
+    const cookiesToClear = ["token", "authtoken", "auth-token", "jwt"];
 
-    cookiesToClear.forEach(cookieName => {
+    cookiesToClear.forEach((cookieName) => {
       res.clearCookie(cookieName, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict'
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
       });
 
       // Also clear without httpOnly in case there are client-side cookies
       res.clearCookie(cookieName, {
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict'
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
       });
     });
 
@@ -226,7 +268,7 @@ const logout = async (req, res, next) => {
     res.status(200).json({
       message: "Logout successful",
       data: true,
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -246,13 +288,15 @@ const forgotPassword = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found with this email",
         data: false,
-        error: "User not found"
+        error: "User not found",
       });
     }
 
-  // Generate a 6-digit numeric reset code
-  const resetToken = Math.floor(100000 + Math.random() * 900000).toString();
-  const resetTokenExpiry = new Date(Date.now() + CONSTANTS.RESET_PASSWORD_EXPIRES_IN);
+    // Generate a 6-digit numeric reset code
+    const resetToken = Math.floor(100000 + Math.random() * 900000).toString();
+    const resetTokenExpiry = new Date(
+      Date.now() + CONSTANTS.RESET_PASSWORD_EXPIRES_IN
+    );
 
     // Save reset token to user
     user.resetPasswordToken = resetToken;
@@ -263,11 +307,11 @@ const forgotPassword = async (req, res, next) => {
     const emailResult = await sendPasswordResetEmail(user.email, resetToken);
 
     if (!emailResult.success) {
-      console.error('Failed to send password reset email:', emailResult.error);
+      console.error("Failed to send password reset email:", emailResult.error);
       return res.status(500).json({
         message: "Failed to send password reset email",
         data: false,
-        error: "Email service error"
+        error: "Email service error",
       });
     }
 
@@ -275,9 +319,9 @@ const forgotPassword = async (req, res, next) => {
       message: "Password reset email sent successfully",
       data: {
         email: user.email,
-        expiresAt: resetTokenExpiry
+        expiresAt: resetTokenExpiry,
       },
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -292,7 +336,7 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Token and password are required",
         data: false,
-        error: "Token and password are required"
+        error: "Token and password are required",
       });
     }
 
@@ -300,14 +344,14 @@ const resetPassword = async (req, res, next) => {
 
     // Find user by reset token
     const user = await userRepository.findOne({
-      where: { resetPasswordToken: token }
+      where: { resetPasswordToken: token },
     });
 
     if (!user) {
       return res.status(400).json({
         message: "Invalid or expired reset token",
         data: false,
-        error: "Invalid or expired reset token"
+        error: "Invalid or expired reset token",
       });
     }
 
@@ -321,7 +365,7 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Reset token has expired",
         data: false,
-        error: "Reset token has expired"
+        error: "Reset token has expired",
       });
     }
 
@@ -338,7 +382,7 @@ const resetPassword = async (req, res, next) => {
     res.status(200).json({
       message: "Password reset successful",
       data: true,
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -349,19 +393,19 @@ const verifyLoginCode = async (req, res, next) => {
   try {
     const { email, code } = req.body;
 
-    console.log('Verify login code attempt:', {
+    console.log("Verify login code attempt:", {
       email,
       code,
       codeType: typeof code,
       codeLength: code ? code.length : 0,
-      codeAsString: String(code)
+      codeAsString: String(code),
     });
 
     if (!email || !code) {
       return res.status(400).json({
         message: "Email and verification code are required",
         data: false,
-        error: "Email and verification code are required"
+        error: "Email and verification code are required",
       });
     }
 
@@ -371,40 +415,44 @@ const verifyLoginCode = async (req, res, next) => {
     const userByEmail = await userRepository.findOne({ where: { email } });
 
     if (userByEmail) {
-      console.log('User found:', {
+      console.log("User found:", {
         email: userByEmail.email,
         storedCode: userByEmail.loginVerificationCode,
         codeExpiry: userByEmail.loginVerificationExpires,
         currentTime: new Date(),
-        isExpired: userByEmail.loginVerificationExpires ? userByEmail.loginVerificationExpires < new Date() : 'no expiry set'
+        isExpired: userByEmail.loginVerificationExpires
+          ? userByEmail.loginVerificationExpires < new Date()
+          : "no expiry set",
       });
     } else {
-      console.log('No user found with email:', email);
+      console.log("No user found with email:", email);
     }
 
     // Find user by email and verification code
     const user = await userRepository.findOne({
       where: {
         email,
-        loginVerificationCode: code
-      }
+        loginVerificationCode: code,
+      },
     });
 
     if (!user) {
-      console.log('No user found with matching email and code');
+      console.log("No user found with matching email and code");
       return res.status(400).json({
         message: "Invalid verification code",
         data: false,
-        error: "Invalid verification code"
+        error: "Invalid verification code",
       });
     }
 
     // Check if code is expired
     if (user.loginVerificationExpires < new Date()) {
-      console.log('Code expired:', {
+      console.log("Code expired:", {
         expiry: user.loginVerificationExpires,
         now: new Date(),
-        minutesAgo: Math.round((new Date() - user.loginVerificationExpires) / (1000 * 60))
+        minutesAgo: Math.round(
+          (new Date() - user.loginVerificationExpires) / (1000 * 60)
+        ),
       });
 
       // Clear expired code
@@ -415,7 +463,7 @@ const verifyLoginCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Verification code has expired",
         data: false,
-        error: "Verification code has expired"
+        error: "Verification code has expired",
       });
     }
 
@@ -429,11 +477,11 @@ const verifyLoginCode = async (req, res, next) => {
     const token = generateToken(user.id);
 
     // Set HTTP-only cookie
-    res.cookie('token', token, {
+    res.cookie("token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
     res.status(200).json({
@@ -447,10 +495,10 @@ const verifyLoginCode = async (req, res, next) => {
           lastName: user.lastName,
           username: user.username,
           isVerified: user.isVerified,
-          lastLogin: user.lastLogin
-        }
+          lastLogin: user.lastLogin,
+        },
       },
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -465,7 +513,7 @@ const resendLoginCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Email is required",
         data: false,
-        error: "Email is required"
+        error: "Email is required",
       });
     }
 
@@ -478,26 +526,33 @@ const resendLoginCode = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found with this email",
         data: false,
-        error: "User not found"
+        error: "User not found",
       });
     }
 
     // Generate new 6-digit code
-    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const verificationExpiry = new Date(Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN);
+    const verificationCode = Math.floor(
+      100000 + Math.random() * 900000
+    ).toString();
+    const verificationExpiry = new Date(
+      Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN
+    );
 
     user.loginVerificationCode = verificationCode;
     user.loginVerificationExpires = verificationExpiry;
     await userRepository.save(user);
 
     // Send login verification email
-    const emailResult = await sendLoginVerificationEmail(user.email, verificationCode);
+    const emailResult = await sendLoginVerificationEmail(
+      user.email,
+      verificationCode
+    );
 
     if (!emailResult.success) {
       return res.status(500).json({
         message: "Failed to send verification code",
         data: false,
-        error: "Email service error"
+        error: "Email service error",
       });
     }
 
@@ -505,9 +560,9 @@ const resendLoginCode = async (req, res, next) => {
       message: "Verification code resent successfully",
       data: {
         email: user.email,
-        expiresAt: verificationExpiry
+        expiresAt: verificationExpiry,
       },
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -522,7 +577,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Email and verification code are required",
         data: false,
-        error: "Email and verification code are required"
+        error: "Email and verification code are required",
       });
     }
 
@@ -535,7 +590,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found with this email",
         data: false,
-        error: "User not found"
+        error: "User not found",
       });
     }
 
@@ -544,7 +599,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "No verification token found for this user",
         data: false,
-        error: "No verification token"
+        error: "No verification token",
       });
     }
 
@@ -553,7 +608,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Invalid verification code",
         data: false,
-        error: "Invalid verification code"
+        error: "Invalid verification code",
       });
     }
 
@@ -566,7 +621,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Verification code has expired",
         data: false,
-        error: "Verification code has expired"
+        error: "Verification code has expired",
       });
     }
 
@@ -584,10 +639,10 @@ const verifyEmailCode = async (req, res, next) => {
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
-          isVerified: user.isVerified
-        }
+          isVerified: user.isVerified,
+        },
       },
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -601,7 +656,7 @@ const resendVerification = async (req, res, next) => {
       return res.status(400).json({
         message: "Email is required",
         data: false,
-        error: "Email is required"
+        error: "Email is required",
       });
     }
     const userRepository = AppDataSource.getRepository(User);
@@ -610,39 +665,46 @@ const resendVerification = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found with this email",
         data: false,
-        error: "User not found"
+        error: "User not found",
       });
     }
     if (user.isVerified) {
       return res.status(400).json({
         message: "Email is already verified",
         data: false,
-        error: "Email is already verified"
+        error: "Email is already verified",
       });
     }
     // Generate a new 6-digit numeric email verification code
-    const verificationToken = Math.floor(100000 + Math.random() * 900000).toString(); // e.g. '483920'
-    const verificationExpiry = new Date(Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN);
+    const verificationToken = Math.floor(
+      100000 + Math.random() * 900000
+    ).toString(); // e.g. '483920'
+    const verificationExpiry = new Date(
+      Date.now() + CONSTANTS.EMAIL_VERIFICATION_EXPIRES_IN
+    );
     user.emailVerificationToken = verificationToken;
     user.emailVerificationExpires = verificationExpiry;
     await userRepository.save(user);
     // Send verification email
-    const emailResult = await sendEmailVerification(user.email, verificationToken);
+    const emailResult = await sendEmailVerification(
+      user.email,
+      verificationToken
+    );
     if (!emailResult.success) {
-      console.error('Failed to send verification email:', emailResult.error);
+      console.error("Failed to send verification email:", emailResult.error);
       return res.status(500).json({
         message: "Failed to send verification email",
         data: false,
-        error: "Email service error"
+        error: "Email service error",
       });
     }
     res.status(200).json({
       message: "Verification email resent successfully",
       data: {
         email: user.email,
-        expiresAt: verificationExpiry
+        expiresAt: verificationExpiry,
       },
-      error: null
+      error: null,
     });
   } catch (error) {
     next(error);
@@ -657,6 +719,5 @@ module.exports = {
   forgotPassword,
   resetPassword,
   resendVerification,
-  verifyEmailCode
+  verifyEmailCode,
 };
-

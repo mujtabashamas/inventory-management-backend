@@ -209,6 +209,7 @@ const login = async (req, res, next) => {
           lastName: user.lastName,
           username: user.username,
           isVerified: user.isVerified,
+          role: user.role,
         }
       },
       error: null,
@@ -235,6 +236,7 @@ const getMe = async (req, res, next) => {
           phone: user.phone,
           isVerified: user.isVerified,
           lastLogin: user.lastLogin,
+          role: user.role,
         },
       },
       error: null,

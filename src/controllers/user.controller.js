@@ -187,6 +187,7 @@ const getUserById = async (req, res, next) => {
       firstName: user.firstName,
       lastName: user.lastName,
       bio: user.bio,
+      role: user.role,
       avatar: user.avatar,
       createdAt: user.createdAt
     };

@@ -36,7 +36,6 @@ async function sendEmail(to, subject, html) {
 
 async function sendPasswordResetEmail(email, resetToken) {
   const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
-
   const html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8f9fa; padding: 20px;">
           <div style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 50%, #008C8C 100%); padding: 30px; border-radius: 15px; text-align: center; margin-bottom: 20px;">
@@ -57,37 +56,45 @@ async function sendPasswordResetEmail(email, resetToken) {
             </div>
             <p style="color: #E0F7F7; margin: 10px 0 0 0; font-size: 14px; letter-spacing: 1px;">Simple Indirect Inventory Management Software</p>
           </div>
-          
+
           <div style="background-color: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-            <h2 style="color: #1E3A5F; font-size: 24px; margin-bottom: 20px;">Password Reset Request</h2>
-            
+            <h2 style="color: #1E3A5F; font-size: 24px; margin-bottom: 20px;">Password Reset Code</h2>
+
             <p style="color: #333; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-              You have requested to reset your password. Click the button below to reset your password:
+              You requested a password reset. Use the 6-digit code below to reset your password, or click the button to open the reset page:
             </p>
-            
-            <div style="text-align: center; margin: 30px 0;">
+
+            <div style="text-align: center; margin: 20px 0;">
+              <div style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 100%); color: white; padding: 14px 35px; border-radius: 8px; display: inline-block; font-weight: 600; font-size: 28px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); letter-spacing: 4px;">
+                ${resetToken}
+              </div>
+            </div>
+
+           <!--
+           <div style="text-align: center; margin: 20px 0;">
               <a href="${resetUrl}" 
-                 style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 100%); color: white; padding: 14px 35px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: 500; font-size: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                 style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 100%); color: white; padding: 12px 28px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: 500; font-size: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
                 Reset Password
               </a>
             </div>
-            
+           -->
+
             <div style="background-color: #F7F9FC; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #008C8C;">
               <p style="color: #1E3A5F; margin: 0; font-size: 14px;">
-                <strong>Important:</strong> This link will expire in 10 minutes for your security.
+                <strong>Important:</strong> This code/link will expire in 10 minutes for your security.
               </p>
             </div>
-            
+
             <p style="color: #666; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
               If you didn't request this password reset, please ignore this email. Your password will remain unchanged.
             </p>
-            
+
             <p style="color: #666; font-size: 14px; text-align: center; margin-top: 30px; border-top: 1px solid #E6E6E6; padding-top: 20px;">
               Best regards,<br>
               <strong>The INVENTORY Team</strong>
             </p>
           </div>
-          
+
           <div style="text-align: center; margin-top: 20px;">
             <p style="color: #666; font-size: 12px;">
               This email was sent in response to a password reset request for your INVENTORY account.
@@ -96,7 +103,7 @@ async function sendPasswordResetEmail(email, resetToken) {
         </div>
       `;
 
-  return await sendEmail(email, 'Password Reset Request - INVENTORY', html);
+  return await sendEmail(email, 'Password Reset Code - INVENTORY', html);
 }
 
 async function sendLoginVerificationEmail(email, verificationCode) {
@@ -221,7 +228,7 @@ async function sendEmailVerificationEmail(email, verificationCode) {
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8f9fa; padding: 20px;">
           <div style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 50%, #008C8C 100%); padding: 30px; border-radius: 15px; text-align: center; margin-bottom: 20px;">
             <div style="display: flex; align-items: center; justify-content: center; gap: 16px; height: 112px;">
-              <div style="height: 80px; width: 80px; background-color: #F7C948; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4
+              <div style="height: 80px; width: 80px; background-color: #F7C948; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 4px solid #fff;">
                 <img
                   alt="INVENTORY Logo"
                   loading="lazy"
@@ -274,7 +281,6 @@ async function sendEmailVerificationEmail(email, verificationCode) {
 
 module.exports = {
   sendPasswordResetEmail,
-  sendLoginVerificationEmail,
   sendWelcomeEmail,
   sendEmailVerificationEmail
 };

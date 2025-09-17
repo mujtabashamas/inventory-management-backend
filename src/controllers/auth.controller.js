@@ -5,8 +5,7 @@ const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
 const {
   sendPasswordResetEmail,
-  sendLoginVerificationEmail,
-  sendEmailVerification,
+  sendEmailVerificationEmail,
   sendWelcomeEmail,
 } = require("../services/email.service");
 const CONSTANTS = require("../constants");
@@ -65,10 +64,15 @@ const register = async (req, res, next) => {
     });
     const savedUser = await userRepository.save(user);
 
-    // Send verification email
-    const emailResult = await sendWelcomeEmail(
+    // Save email verification token to the user and send verification email
+    savedUser.emailVerificationToken = verificationToken;
+    savedUser.emailVerificationExpires = verificationExpiry;
+    await userRepository.save(savedUser);
+
+    // Send verification email (contains the 6-digit code)
+    const emailResult = await sendEmailVerificationEmail(
       savedUser.email,
-      savedUser.firstName
+      verificationToken
     );
 
     if (!emailResult.success) {
@@ -89,7 +93,7 @@ const register = async (req, res, next) => {
 
     res.status(201).json({
       message:
-        "User registered successfully. Please check your email to verify your account.",
+        "User registered successfully.please check your email to verify your account.",
       data: {
         token,
         user: {
@@ -149,12 +153,8 @@ const login = async (req, res, next) => {
 
     if (!user.isVerified) {
       // Generate 6-digit verification code
-      const verificationCode = Math.floor(
-        100000 + Math.random() * 900000
-      ).toString();
-      const verificationExpiry = new Date(
-        Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN
-      );
+      const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+      const verificationExpiry = new Date(Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN);
 
       console.log("Initial login code generated:", {
         email: user.email,
@@ -162,17 +162,17 @@ const login = async (req, res, next) => {
         expiresAt: verificationExpiry,
       });
 
-      // Save verification code to users
-      user.loginVerificationCode = verificationCode;
-      user.loginVerificationExpires = verificationExpiry;
-      await userRepository.save(user);
+      // Save the generated code into the email verification fields so
+      // the frontend can use the same email-verification flow regardless
+      // of whether the code was issued at registration or at login.
+      await userRepository.update(user.id, {
+        emailVerificationToken: verificationCode,
+        emailVerificationExpires: verificationExpiry,
+      });
 
-      console.log("Verification code:", verificationCode);
-      // Send login verification email
-      const emailResult = await sendLoginVerificationEmail(
-        user.email,
-        verificationCode
-      );
+      console.log("Verification code (saved to emailVerificationToken):", verificationCode);
+      // Send verification email using the same template used for registration
+      const emailResult = await sendEmailVerificationEmail(user.email, verificationCode);
 
       if (!emailResult.success) {
         console.error(
@@ -199,7 +199,7 @@ const login = async (req, res, next) => {
 
     res.status(201).json({
       message:
-        "User registered successfully. Please check your email to verify your account.",
+        "Login successfully.",
       data: {
         token,
         user: {
@@ -532,23 +532,17 @@ const resendLoginCode = async (req, res, next) => {
       });
     }
 
-    // Generate new 6-digit code
-    const verificationCode = Math.floor(
-      100000 + Math.random() * 900000
-    ).toString();
-    const verificationExpiry = new Date(
-      Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN
-    );
+    // Generate new 6-digit code and save it into the email verification fields
+    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const verificationExpiry = new Date(Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN);
 
-    user.loginVerificationCode = verificationCode;
-    user.loginVerificationExpires = verificationExpiry;
-    await userRepository.save(user);
+    await userRepository.update(user.id, {
+      emailVerificationToken: verificationCode,
+      emailVerificationExpires: verificationExpiry,
+    });
 
-    // Send login verification email
-    const emailResult = await sendLoginVerificationEmail(
-      user.email,
-      verificationCode
-    );
+    // Send verification email using the same template used for registration
+    const emailResult = await sendEmailVerificationEmail(user.email, verificationCode);
 
     if (!emailResult.success) {
       return res.status(500).json({
@@ -688,7 +682,7 @@ const resendVerification = async (req, res, next) => {
     user.emailVerificationExpires = verificationExpiry;
     await userRepository.save(user);
     // Send verification email
-    const emailResult = await sendEmailVerification(
+    const emailResult = await sendEmailVerificationEmail(
       user.email,
       verificationToken
     );

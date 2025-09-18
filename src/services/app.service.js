@@ -9,7 +9,6 @@ const CONSTANTS = require("../constants");
 
 // Import routes
 const authRoutes = require("../routes/auth.routes");
-const userRoutes = require("../routes/user.routes");
 const adminRoutes = require("../routes/admin.routes");
 
 const app = express();
@@ -21,7 +20,7 @@ app.use(helmet());
 const limiter = rateLimit({
   windowMs: CONSTANTS.RATE_LIMIT_WINDOW_MS,
   max: CONSTANTS.RATE_LIMIT_MAX_REQUESTS,
-  message: 'Too many requests from this IP, please try again later.',
+  message: "Too many requests from this IP, please try again later.",
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -29,22 +28,24 @@ app.use(limiter);
 
 // CORS configuration
 // CORS configuration
-app.use(cors({
-  origin: [
-    CONSTANTS.CORS_ORIGIN,
-    "https://example.com",
-    "https://example.com",
-    "http://example.com",
-    "http://example.com",
-    "http://localhost:3000",
-    "http://localhost:3001"
-  ],
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
-  exposedHeaders: ["Set-Cookie"],
-  maxAge: 86400, // 24 hours
-}));
+app.use(
+  cors({
+    origin: [
+      CONSTANTS.CORS_ORIGIN,
+      "https://example.com",
+      "https://example.com",
+      "http://example.com",
+      "http://example.com",
+      "http://localhost:3000",
+      "http://localhost:3001",
+    ],
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+    exposedHeaders: ["Set-Cookie"],
+    maxAge: 86400, // 24 hours
+  })
+);
 
 // Body parsing middleware
 app.use(express.json({ limit: "10mb" }));
@@ -54,21 +55,22 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser());
 
 // Logging middleware
-if (CONSTANTS.NODE_ENV === 'development') {
-  app.use(morgan('dev'));
+if (CONSTANTS.NODE_ENV === "development") {
+  app.use(morgan("dev"));
 } else {
-  app.use(morgan('combined'));
+  app.use(morgan("combined"));
 }
 
 // API routes
 app.use("/api/auth", authRoutes);
-app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 
 const start = async () => {
   try {
     app.listen(CONSTANTS.PORT, () => {
-      console.log(`Server running on port ${CONSTANTS.PORT} in ${CONSTANTS.NODE_ENV} mode`);
+      console.log(
+        `Server running on port ${CONSTANTS.PORT} in ${CONSTANTS.NODE_ENV} mode`
+      );
     });
   } catch (error) {
     console.error("Error starting server:", error);
@@ -78,5 +80,5 @@ const start = async () => {
 
 module.exports = {
   start,
-  app
+  app,
 };

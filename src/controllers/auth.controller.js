@@ -88,7 +88,7 @@ const register = async (req, res, next) => {
       password: hashedPassword,
       firstName: firstName || null,
       lastName: lastName || null,
-      role: role || 'user',
+      role: role || "user",
       isVerified: false,
     });
     const savedUser = await userRepository.save(user);
@@ -203,8 +203,12 @@ const login = async (req, res, next) => {
 
     if (!user.isVerified) {
       // Generate 6-digit verification code
-      const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
-      const verificationExpiry = new Date(Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN);
+      const verificationCode = Math.floor(
+        100000 + Math.random() * 900000
+      ).toString();
+      const verificationExpiry = new Date(
+        Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN
+      );
 
       console.log("Initial login code generated:", {
         email: user.email,
@@ -220,9 +224,15 @@ const login = async (req, res, next) => {
         emailVerificationExpires: verificationExpiry,
       });
 
-      console.log("Verification code (saved to emailVerificationToken):", verificationCode);
+      console.log(
+        "Verification code (saved to emailVerificationToken):",
+        verificationCode
+      );
       // Send verification email using the same template used for registration
-      const emailResult = await sendEmailVerificationEmail(user.email, verificationCode);
+      const emailResult = await sendEmailVerificationEmail(
+        user.email,
+        verificationCode
+      );
 
       if (!emailResult.success) {
         console.error(
@@ -249,8 +259,7 @@ const login = async (req, res, next) => {
     });
 
     res.status(201).json({
-      message:
-        "Login successfully.",
+      message: "Login successfully.",
       data: {
         token,
         user: {
@@ -261,7 +270,7 @@ const login = async (req, res, next) => {
           username: user.username,
           isVerified: user.isVerified,
           role: user.role,
-        }
+        },
       },
       error: null,
     });
@@ -288,6 +297,47 @@ const getMe = async (req, res, next) => {
           isVerified: user.isVerified,
           lastLogin: user.lastLogin,
           role: user.role,
+        },
+      },
+      error: null,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getProfile = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+
+    const userRepository = AppDataSource.getRepository(User);
+    const user = await userRepository.findOne({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+        data: false,
+        error: "User not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "Profile fetched successfully",
+      data: {
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          bio: user.bio,
+          avatar: user.avatar,
+          phone: user.phone,
+          dateOfBirth: user.dateOfBirth,
+          address: user.address,
+          preferences: user.preferences,
+          isPublic: user.isPublic,
         },
       },
       error: null,
@@ -677,7 +727,9 @@ const changePassword = async (req, res, next) => {
     }
 
     const userRepository = AppDataSource.getRepository(User);
-    const user = await userRepository.findOne({ where: { id: userFromReq.id } });
+    const user = await userRepository.findOne({
+      where: { id: userFromReq.id },
+    });
 
     if (!user) {
       return res.status(404).json({

@@ -19,7 +19,7 @@ const buildUserResponse = (user) => {
     isVerified,
     lastLogin,
     createdAt,
-    updatedAt
+    updatedAt,
   } = user;
 
   return {
@@ -38,26 +38,44 @@ const buildUserResponse = (user) => {
     isVerified,
     lastLogin,
     createdAt,
-    updatedAt
+    updatedAt,
   };
 };
 
 const createUser = async (req, res, next) => {
   try {
-    const { email, password, firstName, lastName, role = "user", phone, dateOfBirth } = req.body;
+    const {
+      email,
+      password,
+      firstName,
+      lastName,
+      role = "user",
+      phone,
+      dateOfBirth,
+    } = req.body;
 
     if (!email) {
-      return res.status(400).json({ message: "Email is required", data: null, error: true });
+      return res
+        .status(400)
+        .json({ message: "Email is required", data: null, error: true });
     }
     if (!password) {
-      return res.status(400).json({ message: "Password is required", data: null, error: true });
+      return res
+        .status(400)
+        .json({ message: "Password is required", data: null, error: true });
     }
 
     const userRepository = AppDataSource.getRepository(User);
     const existingUser = await userRepository.findOne({ where: { email } });
 
     if (existingUser) {
-      return res.status(409).json({ message: "User with this email already exists", data: null, error: true });
+      return res
+        .status(409)
+        .json({
+          message: "User with this email already exists",
+          data: null,
+          error: true,
+        });
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
@@ -71,7 +89,7 @@ const createUser = async (req, res, next) => {
       phone,
       dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
       isActive: true,
-      isVerified: true
+      isVerified: true,
     });
 
     const savedUser = await userRepository.save(newUser);
@@ -79,7 +97,7 @@ const createUser = async (req, res, next) => {
     res.status(201).json({
       message: "User created successfully",
       data: buildUserResponse(savedUser),
-      error: false
+      error: false,
     });
   } catch (error) {
     console.error("Create user error:", error);
@@ -100,7 +118,9 @@ const getAllUsers = async (req, res, next) => {
     let queryBuilder = userRepository.createQueryBuilder("user");
 
     if (isActive !== undefined) {
-      queryBuilder = queryBuilder.where("user.isActive = :isActive", { isActive: isActive === "true" });
+      queryBuilder = queryBuilder.where("user.isActive = :isActive", {
+        isActive: isActive === "true",
+      });
     }
 
     if (role) {
@@ -130,10 +150,10 @@ const getAllUsers = async (req, res, next) => {
           total,
           totalPages: Math.ceil(total / limitNum),
           hasNext: pageNum * limitNum < total,
-          hasPrev: pageNum > 1
-        }
+          hasPrev: pageNum > 1,
+        },
       },
-      error: false
+      error: false,
     });
   } catch (error) {
     console.error("Get all users error:", error);
@@ -146,20 +166,24 @@ const getUserById = async (req, res, next) => {
     const { userId } = req.params;
 
     if (!userId) {
-      return res.status(400).json({ message: "User ID is required", data: null, error: true });
+      return res
+        .status(400)
+        .json({ message: "User ID is required", data: null, error: true });
     }
 
     const userRepository = AppDataSource.getRepository(User);
     const user = await userRepository.findOne({ where: { id: userId } });
 
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
     res.status(200).json({
       message: "User retrieved successfully",
       data: buildUserResponse(user),
-      error: false
+      error: false,
     });
   } catch (error) {
     console.error("Get user by ID error:", error);
@@ -173,20 +197,32 @@ const updateUser = async (req, res, next) => {
     const updateData = req.body;
 
     if (!userId) {
-      return res.status(400).json({ message: "User ID is required", data: null, error: true });
+      return res
+        .status(400)
+        .json({ message: "User ID is required", data: null, error: true });
     }
 
     const userRepository = AppDataSource.getRepository(User);
     const user = await userRepository.findOne({ where: { id: userId } });
 
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
     if (updateData.email && updateData.email !== user.email) {
-      const existingUser = await userRepository.findOne({ where: { email: updateData.email } });
+      const existingUser = await userRepository.findOne({
+        where: { email: updateData.email },
+      });
       if (existingUser) {
-        return res.status(409).json({ message: "Email is already taken by another user", data: null, error: true });
+        return res
+          .status(409)
+          .json({
+            message: "Email is already taken by another user",
+            data: null,
+            error: true,
+          });
       }
     }
 
@@ -201,7 +237,7 @@ const updateUser = async (req, res, next) => {
     res.status(200).json({
       message: "User updated successfully",
       data: buildUserResponse(updatedUser),
-      error: false
+      error: false,
     });
   } catch (error) {
     console.error("Update user error:", error);
@@ -215,18 +251,32 @@ const assignRole = async (req, res, next) => {
     const { role } = req.body;
 
     if (!userId || !role) {
-      return res.status(400).json({ message: "User ID and role are required", data: null, error: true });
+      return res
+        .status(400)
+        .json({
+          message: "User ID and role are required",
+          data: null,
+          error: true,
+        });
     }
 
     const userRepository = AppDataSource.getRepository(User);
     const user = await userRepository.findOne({ where: { id: userId } });
 
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
     if (req.user.id === userId && role !== "admin") {
-      return res.status(400).json({ message: "You cannot change your own admin role", data: null, error: true });
+      return res
+        .status(400)
+        .json({
+          message: "You cannot change your own admin role",
+          data: null,
+          error: true,
+        });
     }
 
     user.role = role;
@@ -235,7 +285,7 @@ const assignRole = async (req, res, next) => {
     res.status(200).json({
       message: `User role updated to ${role} successfully`,
       data: buildUserResponse(updatedUser),
-      error: false
+      error: false,
     });
   } catch (error) {
     console.error("Assign role error:", error);
@@ -248,18 +298,28 @@ const deleteUser = async (req, res, next) => {
     const { userId } = req.params;
 
     if (!userId) {
-      return res.status(400).json({ message: "User ID is required", data: null, error: true });
+      return res
+        .status(400)
+        .json({ message: "User ID is required", data: null, error: true });
     }
 
     const userRepository = AppDataSource.getRepository(User);
     const user = await userRepository.findOne({ where: { id: userId } });
 
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
     if (req.user.id === userId) {
-      return res.status(400).json({ message: "You cannot delete your own account", data: null, error: true });
+      return res
+        .status(400)
+        .json({
+          message: "You cannot delete your own account",
+          data: null,
+          error: true,
+        });
     }
 
     user.isActive = false;
@@ -268,7 +328,7 @@ const deleteUser = async (req, res, next) => {
     res.status(200).json({
       message: "User deleted successfully",
       data: { userId },
-      error: false
+      error: false,
     });
   } catch (error) {
     console.error("Delete user error:", error);
@@ -277,6 +337,21 @@ const deleteUser = async (req, res, next) => {
 };
 
 const getWaitlist = async (req, res, next) => {
+  try {
+    // Run a raw SQL query against Postgres
+    const waitlist = await AppDataSource.query(
+      `SELECT * FROM waitlist ORDER BY created_at DESC`
+    );
+
+    res.status(200).json({
+      message: "Waitlist retrieved successfully",
+      data: waitlist, // raw rows from the table
+      error: false,
+    });
+  } catch (error) {
+    console.error("Get waitlist error:", error);
+    next(error);
+  }
 };
 
 module.exports = {

@@ -33,6 +33,7 @@ app.use(cors({
   origin: [
     CONSTANTS.CORS_ORIGIN,
     "https://example.com",
+    "https://example.com",
     "http://example.com",
     "http://example.com",
     "http://localhost:3000",

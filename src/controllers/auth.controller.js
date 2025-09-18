@@ -114,9 +114,10 @@ const register = async (req, res, next) => {
 
     // Set HTTP-only cookie
     res.cookie("auth_token", token, {
+      domain: process.env.NODE_ENV === "prod" ? ".example.com" : "localhost",
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+      secure: process.env.NODE_ENV === "prod",
+      sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
@@ -240,9 +241,10 @@ const login = async (req, res, next) => {
 
     // Set HTTP-only cookie
     res.cookie("auth_token", token, {
+      domain: process.env.NODE_ENV === "prod" ? ".example.com" : "localhost",
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+      secure: process.env.NODE_ENV === "prod",
+      sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 

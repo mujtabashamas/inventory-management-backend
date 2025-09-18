@@ -10,6 +10,7 @@ const CONSTANTS = require("../constants");
 // Import routes
 const authRoutes = require("../routes/auth.routes");
 const userRoutes = require("../routes/user.routes");
+const adminRoutes = require("../routes/admin.routes");
 
 const app = express();
 
@@ -57,6 +58,7 @@ if (CONSTANTS.NODE_ENV === 'development') {
 // API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/admin", adminRoutes);
 
 const start = async () => {
   try {

@@ -15,7 +15,7 @@ const authenticate = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, CONSTANTS.TOKEN_SECRET);
+    const decoded = jwt.verify(token, CONSTANTS.JWT_SECRET);
     const userRepository = AppDataSource.getRepository(User);
     const user = await userRepository.findOne({
       where: { id: decoded.id }
@@ -61,7 +61,7 @@ const adminAuth = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, CONSTANTS.TOKEN_SECRET);
+    const decoded = jwt.verify(token, CONSTANTS.JWT_SECRET);
     const userRepository = AppDataSource.getRepository(User);
     const user = await userRepository.findOne({
       where: { id: decoded.id }

@@ -8,6 +8,7 @@ const AppDataSource = new DataSource({
   type: "postgres",
   url: process.env.DATABASE_URL,  // use the full Neon URL
   synchronize: CONSTANTS.NODE_ENV === 'development',
+  dropSchema: CONSTANTS.NODE_ENV === 'development' && process.env.DROP_SCHEMA === 'true', // Add this temporarily
   logging: CONSTANTS.NODE_ENV === 'development',
   entities: [User],
   migrations: ["src/migrations/*.js"],

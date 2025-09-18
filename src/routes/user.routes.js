@@ -8,11 +8,11 @@ const {
   getUserById,
   deleteProfile
 } = require("../controllers/user.controller");
-const { protect } = require("../middleware/auth");
+const { authenticate } = require("../middleware/auth");
 const { validateProfile } = require("../middleware/validation");
 
 // All routes are protected
-router.use(protect);
+router.use(authenticate);
 
 // Profile routes
 router.get("/profile", getProfile);

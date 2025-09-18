@@ -10,6 +10,7 @@ const CONSTANTS = require("../constants");
 // Import routes
 const authRoutes = require("../routes/auth.routes");
 const userRoutes = require("../routes/user.routes");
+const adminRoutes = require("../routes/admin.routes");
 
 const app = express();
 
@@ -27,9 +28,14 @@ const limiter = rateLimit({
 app.use(limiter);
 
 // CORS configuration
+// CORS configuration
 app.use(cors({
   origin: [
     CONSTANTS.CORS_ORIGIN,
+    "https://example.com",
+    "https://example.com",
+    "http://example.com",
+    "http://example.com",
     "http://localhost:3000",
     "http://localhost:3001"
   ],
@@ -57,6 +63,7 @@ if (CONSTANTS.NODE_ENV === 'development') {
 // API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/admin", adminRoutes);
 
 const start = async () => {
   try {

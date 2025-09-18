@@ -69,9 +69,70 @@ const validateProfile = [
   handleValidationErrors
 ];
 
+const validateForgotPassword = [
+  body("email")
+    .isEmail()
+    .normalizeEmail()
+    .withMessage("Please provide a valid email"),
+  handleValidationErrors
+];
+
+const validateResetPassword = [
+  body("token")
+    .notEmpty()
+    .withMessage("Reset token is required"),
+  body("password")
+    .isLength({ min: 6 })
+    .withMessage("Password must be at least 6 characters long"),
+  handleValidationErrors
+];
+
+const validateChangePassword = [
+  body("oldPassword")
+    .notEmpty()
+    .withMessage("Old password is required"),
+  body("newPassword")
+    .isLength({ min: 6 })
+    .withMessage("New password must be at least 6 characters long"),
+  handleValidationErrors
+];
+
+const validateVerifyEmail = [
+  body("token")
+    .notEmpty()
+    .withMessage("Verification token is required"),
+  handleValidationErrors
+];
+
+const validateVerifyLoginCode = [
+  body("email")
+    .isEmail()
+    .normalizeEmail()
+    .withMessage("Please provide a valid email"),
+  body("code")
+    .isLength({ min: 6, max: 6 })
+    .isNumeric()
+    .withMessage("Verification code must be a 6-digit number"),
+  handleValidationErrors
+];
+
+const validateResendVerification = [
+  body("email")
+    .isEmail()
+    .normalizeEmail()
+    .withMessage("Please provide a valid email"),
+  handleValidationErrors
+];
+
 module.exports = {
   validateRegister,
   validateLogin,
   validateProfile,
+  validateForgotPassword,
+  validateResetPassword,
+  validateChangePassword,
+  validateVerifyEmail,
+  validateVerifyLoginCode,
+  validateResendVerification,
   handleValidationErrors
 };

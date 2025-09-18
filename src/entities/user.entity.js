@@ -30,9 +30,10 @@ module.exports = new EntitySchema({
       length: 100,
       nullable: true
     },
-    bio: {
-      type: "text",
-      nullable: true
+    role: {
+      type: "enum",
+      enum: ["admin", "user"],
+      default: "user"
     },
     image: {
       type: "varchar",
@@ -81,6 +82,33 @@ module.exports = new EntitySchema({
       type: "timestamp",
       default: () => "CURRENT_TIMESTAMP",
       onUpdate: "CURRENT_TIMESTAMP"
+    },
+    resetPasswordToken: {
+      type: "varchar",
+      length: 255,
+      nullable: true
+    },
+    resetPasswordExpires: {
+      type: "timestamp",
+      nullable: true
+    },
+    emailVerificationToken: {
+      type: "varchar",
+      length: 255,
+      nullable: true
+    },
+    emailVerificationExpires: {
+      type: "timestamp",
+      nullable: true
+    },
+    loginVerificationCode: {
+      type: "varchar",
+      length: 6,
+      nullable: true
+    },
+    loginVerificationExpires: {
+      type: "timestamp",
+      nullable: true
     }
   },
   indices: [

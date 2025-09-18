@@ -276,11 +276,15 @@ const deleteUser = async (req, res, next) => {
   }
 };
 
+const getWaitlist = async (req, res, next) => {
+};
+
 module.exports = {
   createUser,
   getAllUsers,
   getUserById,
   updateUser,
   assignRole,
-  deleteUser
+  deleteUser,
+  getWaitlist,
 };

@@ -87,6 +87,16 @@ const validateResetPassword = [
   handleValidationErrors
 ];
 
+const validateChangePassword = [
+  body("oldPassword")
+    .notEmpty()
+    .withMessage("Old password is required"),
+  body("newPassword")
+    .isLength({ min: 6 })
+    .withMessage("New password must be at least 6 characters long"),
+  handleValidationErrors
+];
+
 const validateVerifyEmail = [
   body("token")
     .notEmpty()
@@ -120,6 +130,7 @@ module.exports = {
   validateProfile,
   validateForgotPassword,
   validateResetPassword,
+  validateChangePassword,
   validateVerifyEmail,
   validateVerifyLoginCode,
   validateResendVerification,

@@ -21,7 +21,7 @@ const CONSTANTS = require("../constants");
  */
 /*******  00000000-0000-0000-0000-000000000000  *******/
 const generateToken = (id) => {
-  return jwt.sign({ id }, CONSTANTS.TOKEN_SECRET, {
+  return jwt.sign({ id }, CONSTANTS.JWT_SECRET, {
     expiresIn: CONSTANTS.JWT_EXPIRES_IN,
   });
 };

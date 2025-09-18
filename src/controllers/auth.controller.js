@@ -391,179 +391,6 @@ const resetPassword = async (req, res, next) => {
   }
 };
 
-const verifyLoginCode = async (req, res, next) => {
-  try {
-    const { email, code } = req.body;
-
-    console.log("Verify login code attempt:", {
-      email,
-      code,
-      codeType: typeof code,
-      codeLength: code ? code.length : 0,
-      codeAsString: String(code),
-    });
-
-    if (!email || !code) {
-      return res.status(400).json({
-        message: "Email and verification code are required",
-        data: false,
-        error: "Email and verification code are required",
-      });
-    }
-
-    const userRepository = AppDataSource.getRepository(User);
-
-    // First, find user by email to check what code is stored
-    const userByEmail = await userRepository.findOne({ where: { email } });
-
-    if (userByEmail) {
-      console.log("User found:", {
-        email: userByEmail.email,
-        storedCode: userByEmail.loginVerificationCode,
-        codeExpiry: userByEmail.loginVerificationExpires,
-        currentTime: new Date(),
-        isExpired: userByEmail.loginVerificationExpires
-          ? userByEmail.loginVerificationExpires < new Date()
-          : "no expiry set",
-      });
-    } else {
-      console.log("No user found with email:", email);
-    }
-
-    // Find user by email and verification code
-    const user = await userRepository.findOne({
-      where: {
-        email,
-        loginVerificationCode: code,
-      },
-    });
-
-    if (!user) {
-      console.log("No user found with matching email and code");
-      return res.status(400).json({
-        message: "Invalid verification code",
-        data: false,
-        error: "Invalid verification code",
-      });
-    }
-
-    // Check if code is expired
-    if (user.loginVerificationExpires < new Date()) {
-      console.log("Code expired:", {
-        expiry: user.loginVerificationExpires,
-        now: new Date(),
-        minutesAgo: Math.round(
-          (new Date() - user.loginVerificationExpires) / (1000 * 60)
-        ),
-      });
-
-      // Clear expired code
-      user.loginVerificationCode = null;
-      user.loginVerificationExpires = null;
-      await userRepository.save(user);
-
-      return res.status(400).json({
-        message: "Verification code has expired",
-        data: false,
-        error: "Verification code has expired",
-      });
-    }
-
-    // Clear verification code and update last login
-    user.loginVerificationCode = null;
-    user.loginVerificationExpires = null;
-    user.lastLogin = new Date();
-    await userRepository.save(user);
-
-    // Generate token
-    const token = generateToken(user.id);
-
-    // Set HTTP-only cookie
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
-
-    res.status(200).json({
-      message: "Login successful",
-      data: {
-        token,
-        user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          username: user.username,
-          isVerified: user.isVerified,
-          lastLogin: user.lastLogin,
-        },
-      },
-      error: null,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const resendLoginCode = async (req, res, next) => {
-  try {
-    const { email } = req.body;
-
-    if (!email) {
-      return res.status(400).json({
-        message: "Email is required",
-        data: false,
-        error: "Email is required",
-      });
-    }
-
-    const userRepository = AppDataSource.getRepository(User);
-
-    // Find user
-    const user = await userRepository.findOne({ where: { email } });
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found with this email",
-        data: false,
-        error: "User not found",
-      });
-    }
-
-    // Generate new 6-digit code and save it into the email verification fields
-    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const verificationExpiry = new Date(Date.now() + CONSTANTS.LOGIN_VERIFICATION_EXPIRES_IN);
-
-    await userRepository.update(user.id, {
-      emailVerificationToken: verificationCode,
-      emailVerificationExpires: verificationExpiry,
-    });
-
-    // Send verification email using the same template used for registration
-    const emailResult = await sendEmailVerificationEmail(user.email, verificationCode);
-
-    if (!emailResult.success) {
-      return res.status(500).json({
-        message: "Failed to send verification code",
-        data: false,
-        error: "Email service error",
-      });
-    }
-
-    res.status(200).json({
-      message: "Verification code resent successfully",
-      data: {
-        email: user.email,
-        expiresAt: verificationExpiry,
-      },
-      error: null,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
 
 const verifyEmailCode = async (req, res, next) => {
   try {
@@ -707,6 +534,61 @@ const resendVerification = async (req, res, next) => {
   }
 };
 
+const changePassword = async (req, res, next) => {
+  try {
+    const userFromReq = req.user;
+    if (!userFromReq || !userFromReq.id) {
+      return res.status(401).json({
+        message: "Unauthorized",
+        data: false,
+        error: "Unauthorized",
+      });
+    }
+
+    const { oldPassword, newPassword } = req.body;
+    if (!oldPassword || !newPassword) {
+      return res.status(400).json({
+        message: "Both oldPassword and newPassword are required",
+        data: false,
+        error: "Missing fields",
+      });
+    }
+
+    const userRepository = AppDataSource.getRepository(User);
+    const user = await userRepository.findOne({ where: { id: userFromReq.id } });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+        data: false,
+        error: "User not found",
+      });
+    }
+
+    const isMatch = await bcrypt.compare(oldPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({
+        message: "Old password is incorrect",
+        data: false,
+        error: "Old password is incorrect",
+      });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashed = await bcrypt.hash(newPassword, salt);
+    user.password = hashed;
+    await userRepository.save(user);
+
+    res.status(200).json({
+      message: "Password changed successfully",
+      data: true,
+      error: null,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
   login,
@@ -716,4 +598,5 @@ module.exports = {
   resetPassword,
   resendVerification,
   verifyEmailCode,
+  changePassword,
 };

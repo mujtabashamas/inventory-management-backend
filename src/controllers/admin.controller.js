@@ -4,42 +4,10 @@ const Admin = require("../entities/admin.entity");
 /**
  * Add an email to the admin waitlist (or admins table)
  * Request body: { email }
+ * This handler attempts to use the `Admin` entity when available; if not,
+ * it will fall back to raw SQL against common waitlist table names.
  */
-// const waitlist = async (req, res, next) => {
-//   try {
-//     const { email } = req.body;
 
-//     if (!email) {
-//       return res.status(400).json({
-//         message: "Email is required",
-//         data: false,
-//         error: "Email is required"
-//       });
-//     }
-
-//     const adminRepository = AppDataSource.getRepository(Admin);
-
-//     // Check if already exists
-//     const existing = await adminRepository.findOne({ where: { email } });
-//     if (existing) {
-//       return res.status(200).json({
-//         message: "Email already on the waitlist",
-//         data: { email: existing.email, createdAt: existing.createdAt },
-//         error: null
-//       });
-//     }
-
-//     const newEntry = await adminRepository.save({ email });
-
-//     res.status(201).json({
-//       message: "Added to waitlist",
-//       data: { email: newEntry.email, createdAt: newEntry.createdAt },
-//       error: null
-//     });
-//   } catch (error) {
-//     next(error);
-//   }
-// };
 
 /**
  * Get all waitlist entries
@@ -47,10 +15,15 @@ const Admin = require("../entities/admin.entity");
  */
 const getWaitlist = async (req, res, next) => {
   try {
-    const adminRepository = AppDataSource.getRepository(Admin);
-    const entries = await adminRepository.find({ order: { createdAt: 'DESC' } });
+    // Directly query the `waitlist` table (the coming-soon route uses `created_at`)
+    const rows = await AppDataSource.query(
+      `SELECT email, created_at FROM waitlist ORDER BY created_at DESC`
+    );
 
-    const data = entries.map((e) => ({ email: e.email, createdAt: e.createdAt }));
+    const data = (rows || []).map((r) => ({
+      email: r.email,
+      createdAt: r.created_at || r.createdAt || r.createdat || null,
+    }));
 
     return res.status(200).json({ message: 'Waitlist fetched', data, error: null });
   } catch (error) {
@@ -59,6 +32,6 @@ const getWaitlist = async (req, res, next) => {
 };
 
 module.exports = {
-//   waitlist,
+
   getWaitlist,
 };

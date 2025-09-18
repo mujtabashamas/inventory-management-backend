@@ -21,14 +21,14 @@ const CONSTANTS = require("../constants");
  */
 /*******  00000000-0000-0000-0000-000000000000  *******/
 const generateToken = (id) => {
-  return jwt.sign({ id }, CONSTANTS.JWT_SECRET, {
+  return jwt.sign({ id }, CONSTANTS.TOKEN_SECRET, {
     expiresIn: CONSTANTS.JWT_EXPIRES_IN,
   });
 };
 
 const register = async (req, res, next) => {
   try {
-    const { email, password, firstName, lastName } = req.body;
+    const { email, password, firstName, lastName, role = "user" } = req.body;
 
     const userRepository = AppDataSource.getRepository(User);
 
@@ -60,6 +60,7 @@ const register = async (req, res, next) => {
       password: hashedPassword,
       firstName: firstName || null,
       lastName: lastName || null,
+      role: role || 'user',
       isVerified: false,
     });
     const savedUser = await userRepository.save(user);
@@ -84,7 +85,7 @@ const register = async (req, res, next) => {
     const token = generateToken(savedUser.id);
 
     // Set HTTP-only cookie
-    res.cookie("token", token, {
+    res.cookie("auth_token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",
@@ -103,6 +104,7 @@ const register = async (req, res, next) => {
           lastName: savedUser.lastName,
           username: savedUser.username,
           isVerified: savedUser.isVerified,
+          role: savedUser.role,
         },
         emailSent: emailResult.success,
       },
@@ -190,7 +192,7 @@ const login = async (req, res, next) => {
     const token = generateToken(user.id);
 
     // Set HTTP-only cookie
-    res.cookie("token", token, {
+    res.cookie("auth_token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",
@@ -479,7 +481,7 @@ const verifyLoginCode = async (req, res, next) => {
     const token = generateToken(user.id);
 
     // Set HTTP-only cookie
-    res.cookie("token", token, {
+    res.cookie("auth_token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",

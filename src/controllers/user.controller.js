@@ -206,37 +206,37 @@ const getProfile = async (req, res) => {
 
 // Update user profile (need to work on this)
 const updateProfile = async (req, res) => {
-  // try {
-  //   const userId = req.user.id;
-  //   const { firstName, lastName, phone } = req.body;
+  try {
+    const userId = req.user.id;
+    const { firstName, lastName, phone } = req.body;
 
-  //   const userRepository = AppDataSource.getRepository(User);
-  //   const user = await userRepository.findOne({ where: { id: userId } });
+    const userRepository = AppDataSource.getRepository(User);
+    const user = await userRepository.findOne({ where: { id: userId } });
 
-  //   if (!user) {
-  //     return res.status(404).json({ error: 'User not found' });
-  //   }
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
 
-  //   if (firstName) user.firstName = firstName;
-  //   if (lastName) user.lastName = lastName;
-  //   if (phone) user.phone = phone;
+    if (firstName) user.firstName = firstName;
+    if (lastName) user.lastName = lastName;
+    if (phone) user.phone = phone;
 
-  //   await userRepository.save(user);
+    await userRepository.save(user);
 
-  //   res.json({
-  //     message: 'Profile updated successfully',
-  //     user: {
-  //       id: user.id,
-  //       email: user.email,
-  //       firstName: user.firstName,
-  //       lastName: user.lastName,
-  //       phone: user.phone
-  //     }
-  //   });
-  // } catch (error) {
-  //   console.error('Error updating profile:', error);
-  //   res.status(500).json({ error: 'Internal server error' });
-  // }
+    res.json({
+      message: 'Profile updated successfully',
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone
+      }
+    });
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
 }
 
 // Change password

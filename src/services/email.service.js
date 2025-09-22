@@ -279,8 +279,86 @@ async function sendEmailVerificationEmail(email, verificationCode) {
   return await sendEmail(email, 'Email Verification Code - INVENTORY', html);
 }
 
+async function sendWorkspaceInvitationEmail(email, workspaceName, inviterEmail, invitationToken) {
+  const invitationUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/invitation/${invitationToken}`;
+
+  const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8f9fa; padding: 20px;">
+          <div style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 50%, #008C8C 100%); padding: 30px; border-radius: 15px; text-align: center; margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; justify-content: center; gap: 16px; height: 112px;">
+              <div style="height: 80px; width: 80px; background-color: #F7C948; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 4px solid #fff;">
+                <img
+                  alt="INVENTORY Logo"
+                  loading="lazy"
+                  width="48"
+                  height="48"
+                  style="height: 48px; width: 48px; object-fit: contain;"
+                  src="/logo.webp"
+                />
+              </div>
+              <h1 style="color: white; font-size: 36px; margin: 0; font-weight: bold;">
+                INVENTORY
+              </h1>
+            </div>
+            <p style="color: #E0F7F7; margin: 10px 0 0 0; font-size: 14px; letter-spacing: 1px;">Simple Indirect Inventory Management Software</p>
+          </div>
+
+          <div style="background-color: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <h2 style="color: #1E3A5F; font-size: 24px; margin-bottom: 20px;">You're Invited to Join ${workspaceName}! 🎉</h2>
+
+            <p style="color: #333; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
+              <strong>${inviterEmail}</strong> has invited you to join the <strong>${workspaceName}</strong> workspace on INVENTORY</strong>.
+            </p>
+
+            <p style="color: #666; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
+              INVENTORY is a powerful inventory management system that helps teams track and manage their inventory efficiently. You'll be able to:
+            </p>
+            
+            <ul style="color: #333; font-size: 14px; line-height: 1.6; margin: 0 0 20px 20px;">
+              <li>Manage inventory items and track quantities</li>
+              <li>Collaborate with your team members</li>
+              <li>Generate reports and insights</li>
+              <li>Access real-time inventory data</li>
+            </ul>
+
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="${invitationUrl}" 
+                 style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 100%); color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: 500; font-size: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                Accept Invitation
+              </a>
+            </div>
+
+            <div style="background-color: #F7F9FC; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #008C8C;">
+              <p style="color: #1E3A5F; margin: 0; font-size: 14px;">
+                <strong>Note:</strong> This invitation will expire in 7 days. You'll need to log in to your INVENTORY account to accept the invitation.
+              </p>
+            </div>
+
+            <p style="color: #666; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
+              If you have any questions about this invitation, please contact <strong>${inviterEmail}</strong> directly.
+            </p>
+
+            <p style="color: #666; font-size: 14px; text-align: center; margin-top: 30px; border-top: 1px solid #E6E6E6; padding-top: 20px;">
+              Best regards,<br>
+              <strong>The INVENTORY Team</strong>
+            </p>
+          </div>
+
+          <div style="text-align: center; margin-top: 20px;">
+            <p style="color: #666; font-size: 12px;">
+              This email was sent because you were invited to join a workspace on INVENTORY.
+            </p>
+          </div>
+        </div>
+      `;
+
+  return await sendEmail(email, `You're invited to join ${workspaceName} on INVENTORY`, html);
+}
+
 module.exports = {
   sendPasswordResetEmail,
   sendWelcomeEmail,
-  sendEmailVerificationEmail
+  sendEmailVerificationEmail,
+  sendLoginVerificationEmail,
+  sendWorkspaceInvitationEmail
 };

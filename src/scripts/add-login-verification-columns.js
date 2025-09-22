@@ -1,4 +1,4 @@
-const { AppDataSource } = require("./src/services/postgres.service");
+const { AppDataSource } = require("../services/postgres.service");
 
 async function addLoginVerificationColumns() {
   try {

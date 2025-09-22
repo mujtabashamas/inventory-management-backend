@@ -9,7 +9,8 @@ const {
   getUserById,
   updateUser,
   assignRole,
-  deleteUser
+  deleteUser,
+  getWaitlist,
 } = require("../controllers/admin.controller");
 
 // Admin user management routes
@@ -19,5 +20,8 @@ router.get("/users/:userId", adminAuth, getUserById);
 router.put("/users/:userId", adminAuth, updateUser);
 router.patch("/users/:userId/role", adminAuth, assignRole);
 router.delete("/users/:userId", adminAuth, deleteUser);
+
+// waitlist
+router.get("/waitlist", adminAuth, getWaitlist);
 
 module.exports = router;

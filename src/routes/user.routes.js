@@ -1,25 +1,24 @@
 const express = require("express");
 const router = express.Router();
 
+const { authenticate } = require("../middleware/auth");
 const {
+  addUserToWorkspace,
   getProfile,
   updateProfile,
-  getUsers,
-  getUserById,
-  deleteProfile
+  changePassword,
+  cancelWorkspaceInvitation,
+  acceptWorkspaceInvitation,
 } = require("../controllers/user.controller");
-const { authenticate } = require("../middleware/auth");
-const { validateProfile } = require("../middleware/validation");
 
-// All routes are protected
-router.use(authenticate);
+// User profile routes
+router.get("/profile", authenticate, getProfile);
+router.put("/profile", authenticate, updateProfile);
+router.post("/change-password", authenticate, changePassword);
 
-// Profile routes
-router.get("/profile", getProfile);
-router.put("/profile", validateProfile, updateProfile);
-router.delete("/profile", deleteProfile);
-// User routes
-router.get("/", getUsers);
-router.get("/:id", getUserById);
+// Workspace invitation routes
+router.post("/workspace/:workspaceId/invite", authenticate, addUserToWorkspace);
+router.delete("/workspace/:workspaceId/invitations/:invitationId", authenticate, cancelWorkspaceInvitation);
+router.post("/:token/accept", authenticate, acceptWorkspaceInvitation);
 
 module.exports = router;

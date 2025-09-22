@@ -35,6 +35,11 @@ module.exports = new EntitySchema({
       enum: ["admin", "user"],
       default: "user"
     },
+    userType: {
+      type: "enum",
+      enum: ["owner", "technician"],
+      default: "technician"
+    },
     image: {
       type: "varchar",
       length: 500,
@@ -54,6 +59,11 @@ module.exports = new EntitySchema({
       nullable: true
     },
     preferences: {
+      type: "jsonb",
+      nullable: true,
+      default: {}
+    },
+    permissions: {
       type: "jsonb",
       nullable: true,
       default: {}

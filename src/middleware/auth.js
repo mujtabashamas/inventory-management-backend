@@ -21,9 +21,7 @@ const authenticate = async (req, res, next) => {
     const workspaceRepository = AppDataSource.getRepository(Workspace);
     const user = await userRepository.findOne({
       where: { id: decoded.id },
-      relations: {
-        workspaces: true
-      }
+      relations: ["workspaces", "ownedWorkspace"]
     });
 
     if (!user) {

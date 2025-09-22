@@ -60,30 +60,48 @@ module.exports = new EntitySchema({
       default: () => "CURRENT_TIMESTAMP",
       onUpdate: "CURRENT_TIMESTAMP"
     },
+    inviteCode: {
+      type: "varchar",
+      length: 6,
+      nullable: false,
+      unique: true
+    },
+    invitedMembers: {
+      type: "jsonb",
+      nullable: true
+    },
     ownerId: {
       type: "uuid",
       nullable: false
     }
   },
   relations: {
+    // The owner of this workspace
     owner: {
-      type: "many-to-one",
+      type: "many-to-one", // Changed to many-to-one to avoid circular reference
       target: "User",
       joinColumn: {
-        name: "ownerId"
+        name: "ownerId",
+        referencedColumnName: "id"
       },
       nullable: false,
       onDelete: "CASCADE"
-    }
-  },
-  indices: [
-    {
-      name: "IDX_WORKSPACE_NAME",
-      columns: ["name"]
     },
-    {
-      name: "IDX_WORKSPACE_OWNER",
-      columns: ["ownerId"]
+    // Members of this workspace
+    members: {
+      type: "many-to-many",
+      target: "User",
+      joinTable: {
+        name: "user_workspaces",
+        joinColumn: {
+          name: "workspaceId",
+          referencedColumnName: "id"
+        },
+        inverseJoinColumn: {
+          name: "userId",
+          referencedColumnName: "id"
+        }
+      }
     }
-  ]
+  }
 });

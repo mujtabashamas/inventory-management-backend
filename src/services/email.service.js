@@ -280,7 +280,7 @@ async function sendEmailVerificationEmail(email, verificationCode) {
 }
 
 async function sendWorkspaceInvitationEmail(email, workspaceName, inviterEmail, invitationToken) {
-  const invitationUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/invitation/${invitationToken}`;
+  const invitationUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/register?invitation=${invitationToken}`;
 
   const html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8f9fa; padding: 20px;">
@@ -326,6 +326,9 @@ async function sendWorkspaceInvitationEmail(email, workspaceName, inviterEmail, 
                  style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 100%); color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: 500; font-size: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
                 Accept Invitation
               </a>
+              <p style="color: #666; font-size: 14px;">
+                Your workspace code is: <strong>${invitationToken}</strong>
+              </p>
             </div>
 
             <div style="background-color: #F7F9FC; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #008C8C;">

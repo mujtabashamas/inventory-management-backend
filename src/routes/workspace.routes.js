@@ -4,7 +4,6 @@ const router = express.Router();
 const { authenticate } = require("../middleware/auth");
 const {
   createWorkspace,
-  getUserWorkspaces,
   getWorkspaceById,
   updateWorkspace,
   deleteWorkspace,
@@ -18,7 +17,6 @@ router.use(authenticate);
 
 // Workspace CRUD operations
 router.post("/", createWorkspace);
-router.get("/", getUserWorkspaces);
 router.get("/:workspaceId", getWorkspaceById);
 router.put("/:workspaceId", updateWorkspace);
 router.delete("/:workspaceId", deleteWorkspace);

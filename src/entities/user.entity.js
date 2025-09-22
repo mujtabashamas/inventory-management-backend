@@ -68,6 +68,10 @@ module.exports = new EntitySchema({
       nullable: true,
       default: {}
     },
+    isOnboarded: {
+      type: "boolean",
+      default: false
+    },
     isPublic: {
       type: "boolean",
       default: true

@@ -51,6 +51,7 @@ const createWorkspace = async (req, res) => {
     const user = await userRepository.findOne({ where: { id: userId } });
     if (user.userType !== 'owner') {
       user.userType = 'owner';
+      user.isOnboarded = true;
       await userRepository.save(user);
     }
 

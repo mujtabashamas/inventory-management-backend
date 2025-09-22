@@ -230,7 +230,8 @@ const updateProfile = async (req, res) => {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
-        phone: user.phone
+        phone: user.phone,
+        isOnboarded: user.isOnboarded
       }
     });
   } catch (error) {

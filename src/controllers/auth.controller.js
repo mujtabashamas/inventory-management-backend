@@ -113,13 +113,18 @@ const register = async (req, res, next) => {
 
       if (workspace) {
         // Add user as member if not already
-        const isAlreadyMember = workspace.members.some(m => m.id === savedUser.id);
+        const isAlreadyMember = workspace.members.some(
+          (m) => m.id === savedUser.id
+        );
         if (!isAlreadyMember) {
           workspace.members.push(savedUser);
         }
 
         // Remove from invitedMembers JSON (if present)
-        if (workspace.invitedMembers && Array.isArray(workspace.invitedMembers)) {
+        if (
+          workspace.invitedMembers &&
+          Array.isArray(workspace.invitedMembers)
+        ) {
           workspace.invitedMembers = workspace.invitedMembers.filter(
             (emailAddr) => emailAddr !== savedUser.email
           );
@@ -322,16 +327,28 @@ const getMe = async (req, res, next) => {
 
     const user = await userRepository.findOne({
       where: { id: userId },
-      select: ['id', 'email', 'firstName', 'lastName', 'phone', 'role', 'userType', 'isActive', 'isVerified', 'createdAt'],
-      relations: ["workspaces", "ownedWorkspace"]
+      select: [
+        "id",
+        "email",
+        "firstName",
+        "lastName",
+        "phone",
+        "role",
+        "userType",
+        "isActive",
+        "isVerified",
+        "createdAt",
+      ],
+      relations: ["workspaces", "ownedWorkspace"],
     });
 
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: "User not found" });
     }
 
-    res.json({ user });
+    console.log(user);
 
+    res.json({ user });
   } catch (error) {
     next(error);
   }

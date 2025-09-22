@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
+const Workspace = require("../entities/workspace.entity");
 const {
   sendPasswordResetEmail,
   sendEmailVerificationEmail,
@@ -29,6 +30,7 @@ const generateToken = (id) => {
 const register = async (req, res, next) => {
   try {
     const { email, password, firstName, lastName, role = "user" } = req.body;
+    const { invitation } = req.query;
 
     // Validation
     if (!email || !password) {
@@ -59,6 +61,7 @@ const register = async (req, res, next) => {
     }
 
     const userRepository = AppDataSource.getRepository(User);
+    const workspaceRepository = AppDataSource.getRepository(Workspace);
 
     // Check if user already exists
     const existingUser = await userRepository.findOne({ where: { email } });
@@ -97,6 +100,34 @@ const register = async (req, res, next) => {
     savedUser.emailVerificationToken = verificationToken;
     savedUser.emailVerificationExpires = verificationExpiry;
     await userRepository.save(savedUser);
+    const workspace = await workspaceRepository.findOne({
+      where: { inviteCode: invitation },
+      relations: ["members"], // so we can push new member
+    });
+    // 🔑 Handle invitation logic
+    if (invitation) {
+      const workspace = await workspaceRepository.findOne({
+        where: { inviteCode: invitation },
+        relations: ["members"], // so we can push new member
+      });
+
+      if (workspace) {
+        // Add user as member if not already
+        const isAlreadyMember = workspace.members.some(m => m.id === savedUser.id);
+        if (!isAlreadyMember) {
+          workspace.members.push(savedUser);
+        }
+
+        // Remove from invitedMembers JSON (if present)
+        if (workspace.invitedMembers && Array.isArray(workspace.invitedMembers)) {
+          workspace.invitedMembers = workspace.invitedMembers.filter(
+            (emailAddr) => emailAddr !== savedUser.email
+          );
+        }
+
+        await workspaceRepository.save(workspace);
+      }
+    }
 
     // Send verification email (contains the 6-digit code)
     const emailResult = await sendEmailVerificationEmail(
@@ -134,8 +165,11 @@ const register = async (req, res, next) => {
           username: savedUser.username,
           isVerified: savedUser.isVerified,
           role: savedUser.role,
+          userType: savedUser.userType,
+          isOnboarded: savedUser.isOnboarded,
         },
         emailSent: emailResult.success,
+        workspace: workspace,
       },
       error: null,
     });
@@ -268,6 +302,8 @@ const login = async (req, res, next) => {
           firstName: user.firstName,
           lastName: user.lastName,
           username: user.username,
+          userType: user.userType,
+          isOnboarded: user.isOnboarded,
           isVerified: user.isVerified,
           role: user.role,
         },
@@ -281,26 +317,21 @@ const login = async (req, res, next) => {
 
 const getMe = async (req, res, next) => {
   try {
-    const user = req.user;
+    const userId = req.user.id;
+    const userRepository = AppDataSource.getRepository(User);
 
-    res.status(200).json({
-      message: "User fetched successfully",
-      data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          bio: user.bio,
-          avatar: user.avatar,
-          phone: user.phone,
-          isVerified: user.isVerified,
-          lastLogin: user.lastLogin,
-          role: user.role,
-        },
-      },
-      error: null,
+    const user = await userRepository.findOne({
+      where: { id: userId },
+      select: ['id', 'email', 'firstName', 'lastName', 'phone', 'role', 'userType', 'isActive', 'isVerified', 'createdAt'],
+      relations: ["workspaces", "ownedWorkspace"]
     });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({ user });
+
   } catch (error) {
     next(error);
   }
@@ -331,6 +362,8 @@ const getProfile = async (req, res, next) => {
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
+          userType: user.userType,
+          isOnboarded: user.isOnboarded,
           bio: user.bio,
           avatar: user.avatar,
           phone: user.phone,
@@ -611,6 +644,8 @@ const verifyEmailCode = async (req, res, next) => {
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
+          userType: user.userType,
+          isOnboarded: user.isOnboarded,
           isVerified: user.isVerified,
         },
       },

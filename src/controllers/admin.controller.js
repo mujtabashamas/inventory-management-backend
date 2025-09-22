@@ -172,8 +172,10 @@ const getUserById = async (req, res, next) => {
     }
 
     const userRepository = AppDataSource.getRepository(User);
-    const user = await userRepository.findOne({ where: { id: userId } });
-
+    const user = await userRepository.findOne({
+      where: { id: userId },
+      relations: ["workspaces", "ownedWorkspace"]
+    });
     if (!user) {
       return res
         .status(404)

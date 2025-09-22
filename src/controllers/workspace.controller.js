@@ -3,6 +3,15 @@ const User = require('../entities/user.entity');
 const Workspace = require('../entities/workspace.entity');
 const WorkspaceInvitation = require('../entities/workspaceInvitation.entity');
 
+function generateInviteCode(length = 6) {
+  const chars = "0123456789";
+  let result = "";
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
 // Create a new workspace (user becomes owner)
 const createWorkspace = async (req, res) => {
   try {
@@ -42,7 +51,8 @@ const createWorkspace = async (req, res) => {
       phone: phone?.trim() || null,
       email: email?.trim() || null,
       website: website?.trim() || null,
-      ownerId: userId
+      ownerId: userId,
+      inviteCode: generateInviteCode()
     });
 
     await workspaceRepository.save(workspace);
@@ -51,6 +61,7 @@ const createWorkspace = async (req, res) => {
     const user = await userRepository.findOne({ where: { id: userId } });
     if (user.userType !== 'owner') {
       user.userType = 'owner';
+      user.isOnboarded = true;
       await userRepository.save(user);
     }
 
@@ -75,37 +86,6 @@ const createWorkspace = async (req, res) => {
   }
 };
 
-// Get user's workspaces (owned and member)
-const getUserWorkspaces = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const workspaceRepository = AppDataSource.getRepository(Workspace);
-
-    // Get owned workspaces
-    const ownedWorkspaces = await workspaceRepository.find({
-      where: { ownerId: userId },
-      order: { createdAt: 'DESC' }
-    });
-
-    // For now, we'll just return owned workspaces
-    // Later we can add member workspaces when we implement the many-to-many relationship
-    res.json({
-      workspaces: ownedWorkspaces.map(workspace => ({
-        id: workspace.id,
-        name: workspace.name,
-        description: workspace.description,
-        industry: workspace.industry,
-        isActive: workspace.isActive,
-        role: 'owner',
-        createdAt: workspace.createdAt
-      }))
-    });
-  } catch (error) {
-    console.error('Error fetching user workspaces:', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-};
-
 // Get workspace details
 const getWorkspaceById = async (req, res) => {
   try {
@@ -115,7 +95,7 @@ const getWorkspaceById = async (req, res) => {
     const workspaceRepository = AppDataSource.getRepository(Workspace);
     const workspace = await workspaceRepository.findOne({
       where: { id: workspaceId },
-      relations: ['owner']
+      relations: ["members", "owner"]
     });
 
     if (!workspace) {
@@ -144,6 +124,14 @@ const getWorkspaceById = async (req, res) => {
           firstName: workspace.owner.firstName,
           lastName: workspace.owner.lastName
         },
+        members: workspace.members.map(m => ({
+          id: m.id,
+          email: m.email,
+          firstName: m.firstName,
+          lastName: m.lastName
+        })),
+        inviteCode: workspace.inviteCode,
+        invitedMembers: workspace.invitedMembers,
         createdAt: workspace.createdAt,
         updatedAt: workspace.updatedAt
       }
@@ -158,7 +146,7 @@ const getWorkspaceById = async (req, res) => {
 const updateWorkspace = async (req, res) => {
   try {
     const { workspaceId } = req.params;
-    const { name, description, industry, address, phone, email, website } = req.body;
+    const { name, description, industry, address, phone, email, website, inviteCode } = req.body;
     const userId = req.user.id;
 
     const workspaceRepository = AppDataSource.getRepository(Workspace);
@@ -205,6 +193,7 @@ const updateWorkspace = async (req, res) => {
     if (phone !== undefined) workspace.phone = phone?.trim() || null;
     if (email !== undefined) workspace.email = email?.trim() || null;
     if (website !== undefined) workspace.website = website?.trim() || null;
+    if (inviteCode !== undefined) workspace.inviteCode = inviteCode?.trim() || null;
 
     await workspaceRepository.save(workspace);
 
@@ -219,6 +208,7 @@ const updateWorkspace = async (req, res) => {
         phone: workspace.phone,
         email: workspace.email,
         website: workspace.website,
+        inviteCode: workspace.inviteCode,
         updatedAt: workspace.updatedAt
       }
     });
@@ -311,7 +301,8 @@ const getWorkspaceStats = async (req, res) => {
     const invitationRepository = AppDataSource.getRepository(WorkspaceInvitation);
 
     const workspace = await workspaceRepository.findOne({
-      where: { id: workspaceId }
+      where: { id: workspaceId },
+      relations: ["members", "owner"]
     });
 
     if (!workspace) {
@@ -362,7 +353,8 @@ const getWorkspaceInvitations = async (req, res) => {
 
     // Verify workspace exists and user is the owner
     const workspace = await workspaceRepository.findOne({
-      where: { id: workspaceId, ownerId }
+      where: { id: workspaceId },
+      relations: ["members", "owner"]
     });
 
     if (!workspace) {
@@ -408,7 +400,6 @@ const getWorkspaceInvitations = async (req, res) => {
 
 module.exports = {
   createWorkspace,
-  getUserWorkspaces,
   getWorkspaceById,
   updateWorkspace,
   deleteWorkspace,

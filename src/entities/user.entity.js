@@ -68,6 +68,10 @@ module.exports = new EntitySchema({
       nullable: true,
       default: {}
     },
+    isOnboarded: {
+      type: "boolean",
+      default: false
+    },
     isPublic: {
       type: "boolean",
       default: true
@@ -121,10 +125,29 @@ module.exports = new EntitySchema({
       nullable: true
     }
   },
-  indices: [
-    {
-      name: "IDX_USER_EMAIL",
-      columns: ["email"]
+  relations: {
+    // The workspace that the user owns
+    ownedWorkspace: {
+      type: "one-to-one",
+      target: "Workspace",
+      inverseSide: "owner",
+      nullable: true
+    },
+    // Workspaces where the user is a member
+    workspaces: {
+      type: "many-to-many",
+      target: "Workspace",
+      joinTable: {
+        name: "user_workspaces",
+        joinColumn: {
+          name: "userId",
+          referencedColumnName: "id"
+        },
+        inverseJoinColumn: {
+          name: "workspaceId",
+          referencedColumnName: "id"
+        }
+      }
     }
-  ]
+  }
 });

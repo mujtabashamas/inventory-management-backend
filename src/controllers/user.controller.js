@@ -10,103 +10,63 @@ const { sendWorkspaceInvitationEmail } = require('../services/email.service');
 const addUserToWorkspace = async (req, res) => {
   try {
     const { workspaceId } = req.params;
-    const { email, permissions } = req.body;
-    const ownerId = req.user.id;
+    const { email } = req.body;
 
-    const userRepository = AppDataSource.getRepository(User);
-    const workspaceRepository = AppDataSource.getRepository(Workspace);
-    const invitationRepository = AppDataSource.getRepository(WorkspaceInvitation);
+    const workspaceRepo = AppDataSource.getRepository("Workspace");
+    const userRepo = AppDataSource.getRepository("User");
 
-    // Verify workspace exists and user is the owner
-    const workspace = await workspaceRepository.findOne({
-      where: { id: workspaceId, ownerId }
+    // load workspace with owner + members
+    const workspace = await workspaceRepo.findOne({
+      where: { id: workspaceId },
+      relations: ["owner", "members"],
     });
 
     if (!workspace) {
-      return res.status(403).json({
-        error: 'Access denied. You are not the owner of this workspace.'
-      });
+      return res.status(404).json({ message: "Workspace not found" });
     }
 
-    // Check if user already exists and is already in workspace
-    const existingUser = await userRepository.findOne({
-      where: { email }
-    });
 
-    if (existingUser) {
-      return res.status(400).json({
-        error: 'A user with this email already exists'
-      });
+    // Check if user is the owner
+    if (email === req.user.email) {
+      return res.status(400).json({ message: "User is already the owner of this workspace" });
     }
 
-    // Check if there's already a pending invitation for this email and workspace
-    const existingInvitation = await invitationRepository.findOne({
-      where: {
-        email,
-        workspaceId,
-        status: 'pending'
-      }
-    });
-
-    if (existingInvitation && existingInvitation.expiresAt > new Date()) {
-      return res.status(400).json({
-        error: 'A pending invitation already exists for this email'
-      });
+    // Check if user is already a member
+    const isAlreadyMember = workspace.members.some(member => member.email === email);
+    if (isAlreadyMember) {
+      return res.status(400).json({ message: "User is already a member of this workspace" });
     }
 
-    // Generate invitation token
-    const invitationToken = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-
-    // Create invitation record
-    const invitation = invitationRepository.create({
-      email,
-      userType: 'technician',
-      permissions: permissions || {},
-      invitationToken,
-      status: 'pending',
-      expiresAt,
-      workspaceId,
-      invitedBy: { id: ownerId }
-    });
-
-    await invitationRepository.save(invitation);
-
-    // Send invitation email
-    const invitationResult = await sendWorkspaceInvitationEmail(
-      email,
-      workspace.name,
-      (req.user.firstName + " " + req.user.lastName) || req.user.email,
-      invitationToken
-    );
-
-    if (!invitationResult.success) {
-      // Delete the invitation if email fails
-      await invitationRepository.remove(invitation);
-      return res.status(500).json({
-        error: 'Failed to send invitation email',
-        details: invitationResult.error
-      });
+    // ✅ normalize invitedMembers
+    if (!workspace.invitedMembers) {
+      workspace.invitedMembers = [];
     }
 
-    return res.status(200).json({
-      message: 'Invitation sent successfully',
-      invitation: {
-        id: invitation.id,
-        email: invitation.email,
-        status: invitation.status,
-        expiresAt: invitation.expiresAt,
-        workspace: {
-          id: workspace.id,
-          name: workspace.name
-        }
-      }
+    // check if email is invitemembers or not 
+    const isAlreadyInvited = workspace.invitedMembers.some(invitedMember => invitedMember.email === email);
+    if (isAlreadyInvited) {
+      return res.status(400).json({ message: "User is already invited to this workspace" });
+    }
+
+    await sendWorkspaceInvitationEmail(email, workspace.name,
+      `${req.user.firstName} ${req.user.lastName}` || req.user.email
+      , workspace.inviteCode);
+
+    // add user to invitedMembers
+    workspace.invitedMembers.push(email);
+    await workspaceRepo.save(workspace);
+
+    res.status(200).json({
+      message: "Invitation sent successfully",
+      invitedEmail: email,
+      workspace: { id: workspace.id, name: workspace.name }
     });
   } catch (error) {
-    console.error('Error sending workspace invitation:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error fetching workspace:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
-}
+};
+
 
 // Accept workspace invitation(need to work on this)
 const acceptWorkspaceInvitation = async (req, res) => {
@@ -190,7 +150,8 @@ const getProfile = async (req, res) => {
 
     const user = await userRepository.findOne({
       where: { id: userId },
-      select: ['id', 'email', 'firstName', 'lastName', 'phone', 'role', 'userType', 'isActive', 'isVerified', 'createdAt']
+      select: ['id', 'email', 'firstName', 'lastName', 'phone', 'role', 'userType', 'isActive', 'isVerified', 'createdAt'],
+      relations: ['workspaces', 'ownedWorkspacs']
     });
 
     if (!user) {
@@ -230,7 +191,8 @@ const updateProfile = async (req, res) => {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
-        phone: user.phone
+        phone: user.phone,
+        isOnboarded: user.isOnboarded
       }
     });
   } catch (error) {

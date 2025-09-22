@@ -1,7 +1,6 @@
-const { AppDataSource } = require('../services/postgres.service');
-const User = require('../entities/user.entity');
-const Workspace = require('../entities/workspace.entity');
-const WorkspaceInvitation = require('../entities/workspaceInvitation.entity');
+const { AppDataSource } = require("../services/postgres.service");
+const User = require("../entities/user.entity");
+const Workspace = require("../entities/workspace.entity");
 
 function generateInviteCode(length = 6) {
   const chars = "0123456789";
@@ -15,13 +14,14 @@ function generateInviteCode(length = 6) {
 // Create a new workspace (user becomes owner)
 const createWorkspace = async (req, res) => {
   try {
-    const { name, description, industry, address, phone, email, website } = req.body;
+    const { name, description, industry, address, phone, email, website } =
+      req.body;
     const userId = req.user.id;
 
     // Validation
     if (!name || name.trim().length === 0) {
       return res.status(400).json({
-        error: 'Workspace name is required'
+        error: "Workspace name is required",
       });
     }
 
@@ -32,13 +32,13 @@ const createWorkspace = async (req, res) => {
     const existingWorkspace = await workspaceRepository.findOne({
       where: {
         name: name.trim(),
-        ownerId: userId
-      }
+        ownerId: userId,
+      },
     });
 
     if (existingWorkspace) {
       return res.status(400).json({
-        error: 'You already have a workspace with this name'
+        error: "You already have a workspace with this name",
       });
     }
 
@@ -52,21 +52,21 @@ const createWorkspace = async (req, res) => {
       email: email?.trim() || null,
       website: website?.trim() || null,
       ownerId: userId,
-      inviteCode: generateInviteCode()
+      inviteCode: generateInviteCode(),
     });
 
     await workspaceRepository.save(workspace);
 
     // Update user's userType to 'owner' if they're not already an owner
     const user = await userRepository.findOne({ where: { id: userId } });
-    if (user.userType !== 'owner') {
-      user.userType = 'owner';
+    if (user.userType !== "owner") {
+      user.userType = "owner";
       user.isOnboarded = true;
       await userRepository.save(user);
     }
 
     res.status(201).json({
-      message: 'Workspace created successfully',
+      message: "Workspace created successfully",
       workspace: {
         id: workspace.id,
         name: workspace.name,
@@ -77,12 +77,12 @@ const createWorkspace = async (req, res) => {
         email: workspace.email,
         website: workspace.website,
         isActive: workspace.isActive,
-        createdAt: workspace.createdAt
-      }
+        createdAt: workspace.createdAt,
+      },
     });
   } catch (error) {
-    console.error('Error creating workspace:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error creating workspace:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 };
 
@@ -95,16 +95,16 @@ const getWorkspaceById = async (req, res) => {
     const workspaceRepository = AppDataSource.getRepository(Workspace);
     const workspace = await workspaceRepository.findOne({
       where: { id: workspaceId },
-      relations: ["members", "owner"]
+      relations: ["members", "owner"],
     });
 
     if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found' });
+      return res.status(404).json({ error: "Workspace not found" });
     }
 
     // Check if user has access to this workspace (owner for now)
     if (workspace.ownerId !== userId) {
-      return res.status(403).json({ error: 'Access denied' });
+      return res.status(403).json({ error: "Access denied" });
     }
 
     res.json({
@@ -122,23 +122,23 @@ const getWorkspaceById = async (req, res) => {
           id: workspace.owner.id,
           email: workspace.owner.email,
           firstName: workspace.owner.firstName,
-          lastName: workspace.owner.lastName
+          lastName: workspace.owner.lastName,
         },
-        members: workspace.members.map(m => ({
+        members: workspace.members.map((m) => ({
           id: m.id,
           email: m.email,
           firstName: m.firstName,
-          lastName: m.lastName
+          lastName: m.lastName,
         })),
         inviteCode: workspace.inviteCode,
         invitedMembers: workspace.invitedMembers,
         createdAt: workspace.createdAt,
-        updatedAt: workspace.updatedAt
-      }
+        updatedAt: workspace.updatedAt,
+      },
     });
   } catch (error) {
-    console.error('Error fetching workspace:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error fetching workspace:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 };
 
@@ -146,26 +146,37 @@ const getWorkspaceById = async (req, res) => {
 const updateWorkspace = async (req, res) => {
   try {
     const { workspaceId } = req.params;
-    const { name, description, industry, address, phone, email, website, inviteCode } = req.body;
+    const {
+      name,
+      description,
+      industry,
+      address,
+      phone,
+      email,
+      website,
+      inviteCode,
+    } = req.body;
     const userId = req.user.id;
 
     const workspaceRepository = AppDataSource.getRepository(Workspace);
     const workspace = await workspaceRepository.findOne({
-      where: { id: workspaceId }
+      where: { id: workspaceId },
     });
 
     if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found' });
+      return res.status(404).json({ error: "Workspace not found" });
     }
 
     // Check if user is the owner
     if (workspace.ownerId !== userId) {
-      return res.status(403).json({ error: 'Only workspace owners can update workspace details' });
+      return res
+        .status(403)
+        .json({ error: "Only workspace owners can update workspace details" });
     }
 
     // Validation
     if (name && name.trim().length === 0) {
-      return res.status(400).json({ error: 'Workspace name cannot be empty' });
+      return res.status(400).json({ error: "Workspace name cannot be empty" });
     }
 
     // Check if new name conflicts with existing workspace
@@ -174,31 +185,33 @@ const updateWorkspace = async (req, res) => {
         where: {
           name: name.trim(),
           ownerId: userId,
-          id: workspaceId // Exclude current workspace
-        }
+          id: workspaceId, // Exclude current workspace
+        },
       });
 
       if (existingWorkspace) {
         return res.status(400).json({
-          error: 'You already have a workspace with this name'
+          error: "You already have a workspace with this name",
         });
       }
     }
 
     // Update fields
     if (name) workspace.name = name.trim();
-    if (description !== undefined) workspace.description = description?.trim() || null;
+    if (description !== undefined)
+      workspace.description = description?.trim() || null;
     if (industry !== undefined) workspace.industry = industry?.trim() || null;
     if (address !== undefined) workspace.address = address?.trim() || null;
     if (phone !== undefined) workspace.phone = phone?.trim() || null;
     if (email !== undefined) workspace.email = email?.trim() || null;
     if (website !== undefined) workspace.website = website?.trim() || null;
-    if (inviteCode !== undefined) workspace.inviteCode = inviteCode?.trim() || null;
+    if (inviteCode !== undefined)
+      workspace.inviteCode = inviteCode?.trim() || null;
 
     await workspaceRepository.save(workspace);
 
     res.json({
-      message: 'Workspace updated successfully',
+      message: "Workspace updated successfully",
       workspace: {
         id: workspace.id,
         name: workspace.name,
@@ -209,12 +222,12 @@ const updateWorkspace = async (req, res) => {
         email: workspace.email,
         website: workspace.website,
         inviteCode: workspace.inviteCode,
-        updatedAt: workspace.updatedAt
-      }
+        updatedAt: workspace.updatedAt,
+      },
     });
   } catch (error) {
-    console.error('Error updating workspace:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error updating workspace:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 };
 
@@ -226,31 +239,29 @@ const deleteWorkspace = async (req, res) => {
     const userRole = req.user.role; // assuming role is attached to req.user
 
     const workspaceRepository = AppDataSource.getRepository(Workspace);
-    const invitationRepository = AppDataSource.getRepository(WorkspaceInvitation);
 
     const workspace = await workspaceRepository.findOne({
-      where: { id: workspaceId }
+      where: { id: workspaceId },
     });
 
     if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found' });
+      return res.status(404).json({ error: "Workspace not found" });
     }
 
     // Check if user is owner OR admin
-    if (workspace.ownerId !== userId && userRole !== 'admin') {
-      return res.status(403).json({ error: 'Only workspace owners or admins can delete workspaces' });
+    if (workspace.ownerId !== userId && userRole !== "admin") {
+      return res.status(403).json({
+        error: "Only workspace owners or admins can delete workspaces",
+      });
     }
-
-    // Delete related invitations first
-    await invitationRepository.delete({ workspace: { id: workspaceId } });
 
     // Delete the workspace
     await workspaceRepository.remove(workspace);
 
-    res.json({ message: 'Workspace deleted successfully' });
+    res.json({ message: "Workspace deleted successfully" });
   } catch (error) {
-    console.error('Error deleting workspace:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error deleting workspace:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 };
 
@@ -262,32 +273,36 @@ const toggleWorkspaceStatus = async (req, res) => {
 
     const workspaceRepository = AppDataSource.getRepository(Workspace);
     const workspace = await workspaceRepository.findOne({
-      where: { id: workspaceId }
+      where: { id: workspaceId },
     });
 
     if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found' });
+      return res.status(404).json({ error: "Workspace not found" });
     }
 
     // Check if user is the owner
     if (workspace.ownerId !== userId) {
-      return res.status(403).json({ error: 'Only workspace owners can change workspace status' });
+      return res
+        .status(403)
+        .json({ error: "Only workspace owners can change workspace status" });
     }
 
     workspace.isActive = !workspace.isActive;
     await workspaceRepository.save(workspace);
 
     res.json({
-      message: `Workspace ${workspace.isActive ? 'activated' : 'deactivated'} successfully`,
+      message: `Workspace ${
+        workspace.isActive ? "activated" : "deactivated"
+      } successfully`,
       workspace: {
         id: workspace.id,
         name: workspace.name,
-        isActive: workspace.isActive
-      }
+        isActive: workspace.isActive,
+      },
     });
   } catch (error) {
-    console.error('Error toggling workspace status:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error toggling workspace status:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 };
 
@@ -298,47 +313,33 @@ const getWorkspaceStats = async (req, res) => {
     const userId = req.user.id;
 
     const workspaceRepository = AppDataSource.getRepository(Workspace);
-    const invitationRepository = AppDataSource.getRepository(WorkspaceInvitation);
 
     const workspace = await workspaceRepository.findOne({
       where: { id: workspaceId },
-      relations: ["members", "owner"]
+      relations: ["members", "owner"],
     });
 
     if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found' });
+      return res.status(404).json({ error: "Workspace not found" });
     }
 
     // Check if user has access to this workspace
     if (workspace.ownerId !== userId) {
-      return res.status(403).json({ error: 'Access denied' });
+      return res.status(403).json({ error: "Access denied" });
     }
 
-    // Get invitation statistics
-    const totalInvitations = await invitationRepository.count({
-      where: { workspaceId }
-    });
-
-    const pendingInvitations = await invitationRepository.count({
-      where: { workspaceId, status: 'pending' }
-    });
-
-    const acceptedInvitations = await invitationRepository.count({
-      where: { workspaceId, status: 'accepted' }
-    });
-
-    res.json({
-      stats: {
-        totalInvitations,
-        pendingInvitations,
-        acceptedInvitations,
-        totalMembers: acceptedInvitations + 1, // +1 for owner
-        workspaceAge: Math.floor((new Date() - new Date(workspace.createdAt)) / (1000 * 60 * 60 * 24)) // days
-      }
-    });
+    // res.json({
+    //   stats: {
+    //     totalInvitations,
+    //     pendingInvitations,
+    //     acceptedInvitations,
+    //     totalMembers: acceptedInvitations + 1, // +1 for owner
+    //     workspaceAge: Math.floor((new Date() - new Date(workspace.createdAt)) / (1000 * 60 * 60 * 24)) // days
+    //   }
+    // });
   } catch (error) {
-    console.error('Error fetching workspace stats:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error fetching workspace stats:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 };
 
@@ -349,54 +350,49 @@ const getWorkspaceInvitations = async (req, res) => {
     const ownerId = req.user.id;
 
     const workspaceRepository = AppDataSource.getRepository(Workspace);
-    const invitationRepository = AppDataSource.getRepository(WorkspaceInvitation);
 
     // Verify workspace exists and user is the owner
     const workspace = await workspaceRepository.findOne({
       where: { id: workspaceId },
-      relations: ["members", "owner"]
+      relations: ["members", "owner"],
     });
 
     if (!workspace) {
       return res.status(403).json({
-        error: 'Access denied. You are not the owner of this workspace.'
+        error: "Access denied. You are not the owner of this workspace.",
       });
     }
 
-    const invitations = await invitationRepository.find({
-      where: { workspaceId },
-      relations: ['invitedBy', 'acceptedBy'],
-      order: { createdAt: 'DESC' }
-    });
-
-    res.json({
-      invitations: invitations.map(inv => ({
-        id: inv.id,
-        email: inv.email,
-        role: inv.role,
-        status: inv.status,
-        expiresAt: inv.expiresAt,
-        acceptedAt: inv.acceptedAt,
-        createdAt: inv.createdAt,
-        invitedBy: {
-          id: inv.invitedBy.id,
-          email: inv.invitedBy.email,
-          firstName: inv.invitedBy.firstName,
-          lastName: inv.invitedBy.lastName
-        },
-        acceptedBy: inv.acceptedBy ? {
-          id: inv.acceptedBy.id,
-          email: inv.acceptedBy.email,
-          firstName: inv.acceptedBy.firstName,
-          lastName: inv.acceptedBy.lastName
-        } : null
-      }))
-    });
+    // res.json({
+    //   invitations: invitations.map((inv) => ({
+    //     id: inv.id,
+    //     email: inv.email,
+    //     role: inv.role,
+    //     status: inv.status,
+    //     expiresAt: inv.expiresAt,
+    //     acceptedAt: inv.acceptedAt,
+    //     createdAt: inv.createdAt,
+    //     invitedBy: {
+    //       id: inv.invitedBy.id,
+    //       email: inv.invitedBy.email,
+    //       firstName: inv.invitedBy.firstName,
+    //       lastName: inv.invitedBy.lastName,
+    //     },
+    //     acceptedBy: inv.acceptedBy
+    //       ? {
+    //           id: inv.acceptedBy.id,
+    //           email: inv.acceptedBy.email,
+    //           firstName: inv.acceptedBy.firstName,
+    //           lastName: inv.acceptedBy.lastName,
+    //         }
+    //       : null,
+    //   })),
+    // });
   } catch (error) {
-    console.error('Error fetching workspace invitations:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error fetching workspace invitations:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
-}
+};
 
 module.exports = {
   createWorkspace,
@@ -405,5 +401,5 @@ module.exports = {
   deleteWorkspace,
   toggleWorkspaceStatus,
   getWorkspaceStats,
-  getWorkspaceInvitations
+  getWorkspaceInvitations,
 };

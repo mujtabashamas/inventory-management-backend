@@ -3,8 +3,6 @@ const crypto = require("crypto");
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
 
-
-
 // Get user profile
 const getProfile = async (req, res) => {
   try {
@@ -29,13 +27,23 @@ const getProfile = async (req, res) => {
     });
 
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({
+          message: "User not found",
+          data: null,
+          error: "User not found",
+        });
     }
 
-    res.status(200).json({ message: "User data fetched", data: user, error: false });
+    res
+      .status(200)
+      .json({ message: "User data fetched", data: user, error: false });
   } catch (err) {
     console.error("Error fetching user profile:", err);
-    res.status(500).json({ message: "User not fetched", data: null, error: err.message });
+    res
+      .status(500)
+      .json({ message: "User not fetched", data: null, error: err.message });
   }
 };
 
@@ -43,18 +51,32 @@ const getProfile = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { firstName, lastName, phone } = req.body;
+    const { firstName, lastName, phone, email, bio, dateOfBirth, address } =
+      req.body;
 
     const userRepository = AppDataSource.getRepository(User);
-    const user = await userRepository.findOne({ where: { id: userId } });
+    const user = await userRepository.findOne({
+      where: { id: userId },
+      relations: ["workspaces"],
+    });
 
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({
+          message: "User not found",
+          data: null,
+          error: "User not found",
+        });
     }
 
     if (firstName) user.firstName = firstName;
     if (lastName) user.lastName = lastName;
     if (phone) user.phone = phone;
+    if (email) user.email = email;
+    if (bio) user.bio = bio;
+    if (dateOfBirth) user.dateOfBirth = dateOfBirth;
+    if (address) user.address = address;
 
     await userRepository.save(user);
 
@@ -67,14 +89,20 @@ const updateProfile = async (req, res) => {
           firstName: user.firstName,
           lastName: user.lastName,
           phone: user.phone,
+          bio: user.bio,
+          dateOfBirth: user.dateOfBirth,
+          address: user.address,
           isOnboarded: user.isOnboarded,
-        }
+          workspaces: user.workspaces,
+        },
       },
-      error: false
+      error: false,
     });
   } catch (err) {
     console.error("Error updating profile:", err);
-    res.status(500).json({ message: "Profile not updated", data: null, error: err.message });
+    res
+      .status(500)
+      .json({ message: "Profile not updated", data: null, error: err.message });
   }
 };
 
@@ -88,7 +116,13 @@ const changePassword = async (req, res) => {
     const user = await userRepository.findOne({ where: { id: userId } });
 
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({
+          message: "User not found",
+          data: null,
+          error: "User not found",
+        });
     }
 
     // Verify current password
@@ -97,7 +131,11 @@ const changePassword = async (req, res) => {
       user.password
     );
     if (!isValidPassword) {
-      return res.status(400).json({ message: "Incorrect password", data: null, error: true });
+      return res.status(400).json({
+        message: "Incorrect password",
+        data: null,
+        error: "Incorrect password",
+      });
     }
 
     // Hash new password
@@ -105,10 +143,18 @@ const changePassword = async (req, res) => {
     user.password = hashedNewPassword;
     await userRepository.save(user);
 
-    res.status(200).json({ message: "Password changed successfully", data: null, error: false });
+    res.status(200).json({
+      message: "Password changed successfully",
+      data: null,
+      error: false,
+    });
   } catch (err) {
     console.error("Error changing password:", err);
-    res.status(500).json({ message: "Error changing password", data: null, error: err.message });
+    res.status(500).json({
+      message: "Error changing password",
+      data: null,
+      error: err.message,
+    });
   }
 };
 

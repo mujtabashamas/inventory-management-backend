@@ -7,127 +7,131 @@ module.exports = new EntitySchema({
     id: {
       primary: true,
       type: "uuid",
-      generated: "uuid"
+      generated: "uuid",
     },
     email: {
       type: "varchar",
       length: 255,
       unique: true,
-      nullable: false
+      nullable: false,
     },
     password: {
       type: "varchar",
       length: 255,
-      nullable: false
+      nullable: false,
     },
     firstName: {
       type: "varchar",
       length: 100,
-      nullable: true
+      nullable: true,
     },
     lastName: {
       type: "varchar",
       length: 100,
-      nullable: true
+      nullable: true,
     },
     role: {
       type: "enum",
       enum: ["admin", "user"],
-      default: "user"
+      default: "user",
     },
     userType: {
       type: "enum",
       enum: ["owner", "technician"],
-      default: "technician"
+      default: "technician",
     },
     image: {
       type: "varchar",
       length: 500,
-      nullable: true
+      nullable: true,
     },
     dateOfBirth: {
       type: "date",
-      nullable: true
+      nullable: true,
+    },
+    bio: {
+      type: "text",
+      nullable: true,
     },
     phone: {
       type: "varchar",
       length: 20,
-      nullable: true
+      nullable: true,
     },
     address: {
       type: "jsonb",
-      nullable: true
+      nullable: true,
     },
     preferences: {
       type: "jsonb",
       nullable: true,
-      default: {}
+      default: {},
     },
     permissions: {
       type: "jsonb",
       nullable: true,
-      default: {}
+      default: {},
     },
     isOnboarded: {
       type: "boolean",
-      default: false
+      default: false,
     },
     isPublic: {
       type: "boolean",
-      default: true
+      default: true,
     },
     isActive: {
       type: "boolean",
-      default: true
+      default: true,
     },
     isDeleted: {
       type: "boolean",
-      default: false
+      default: false,
     },
     isVerified: {
       type: "boolean",
-      default: false
+      default: false,
     },
     lastLogin: {
       type: "timestamp",
-      nullable: true
+      nullable: true,
     },
     createdAt: {
       type: "timestamp",
-      default: () => "CURRENT_TIMESTAMP"
+      default: () => "CURRENT_TIMESTAMP",
     },
     updatedAt: {
       type: "timestamp",
       default: () => "CURRENT_TIMESTAMP",
-      onUpdate: "CURRENT_TIMESTAMP"
+      onUpdate: "CURRENT_TIMESTAMP",
     },
     resetPasswordToken: {
       type: "varchar",
       length: 255,
-      nullable: true
+      nullable: true,
     },
     resetPasswordExpires: {
       type: "timestamp",
-      nullable: true
+      nullable: true,
     },
     emailVerificationToken: {
       type: "varchar",
       length: 255,
-      nullable: true
+      nullable: true,
     },
     emailVerificationExpires: {
       type: "timestamp",
-      nullable: true
+      nullable: true,
     },
     loginVerificationCode: {
       type: "varchar",
       length: 6,
-      nullable: true
+      nullable: true,
     },
     loginVerificationExpires: {
       type: "timestamp",
-      nullable: true
-    }
+      nullable: true,
+    },
   },
   relations: {
     workspaces: {
@@ -137,13 +141,13 @@ module.exports = new EntitySchema({
         name: "user_workspaces",
         joinColumn: {
           name: "userId",
-          referencedColumnName: "id"
+          referencedColumnName: "id",
         },
         inverseJoinColumn: {
           name: "workspaceId",
-          referencedColumnName: "id"
-        }
-      }
-    }
-  }
+          referencedColumnName: "id",
+        },
+      },
+    },
+  },
 });

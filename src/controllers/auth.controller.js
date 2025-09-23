@@ -27,7 +27,7 @@ const register = async (req, res, next) => {
       return res.status(400).json({
         message: "Email and password are required",
         data: null,
-        error: true,
+        error: "Email and password are required",
       });
     }
 
@@ -37,16 +37,7 @@ const register = async (req, res, next) => {
       return res.status(400).json({
         message: "Please provide a valid email",
         data: null,
-        error: true,
-      });
-    }
-
-    // Password length validation
-    if (password.length < 6) {
-      return res.status(400).json({
-        message: "Password must be at least 6 characters long",
-        data: null,
-        error: true,
+        error: "Please provide a valid email",
       });
     }
 
@@ -59,7 +50,7 @@ const register = async (req, res, next) => {
       return res.status(409).json({
         message: "User already exists with this email",
         data: null,
-        error: true,
+        error: "User already exists with this email",
       });
     }
 
@@ -89,6 +80,8 @@ const register = async (req, res, next) => {
     // Save email verification token to the user and send verification email
     savedUser.emailVerificationToken = verificationToken;
     savedUser.emailVerificationExpires = verificationExpiry;
+    console.log("emailVerificationToken", savedUser.emailVerificationToken);
+    console.log("emailVerificationExpires", savedUser.emailVerificationExpires);
     await userRepository.save(savedUser);
 
     // 🔑 Handle invitation logic
@@ -118,6 +111,9 @@ const register = async (req, res, next) => {
         }
 
         await workspaceRepository.save(workspace);
+
+        savedUser.isOnboarded = true;
+        await userRepository.save(savedUser);
       }
     }
 
@@ -183,7 +179,7 @@ const login = async (req, res, next) => {
       return res.status(400).json({
         message: "Email and password are required",
         data: null,
-        error: true,
+        error: "Email and password are required",
       });
     }
 
@@ -193,7 +189,7 @@ const login = async (req, res, next) => {
       return res.status(400).json({
         message: "Please provide a valid email",
         data: null,
-        error: true,
+        error: "Please provide a valid email",
       });
     }
 
@@ -208,7 +204,7 @@ const login = async (req, res, next) => {
       return res.status(401).json({
         message: "Invalid credentials",
         data: null,
-        error: true,
+        error: "Invalid credentials",
       });
     }
 
@@ -217,7 +213,7 @@ const login = async (req, res, next) => {
       return res.status(401).json({
         message: "Account is deactivated",
         data: null,
-        error: true,
+        error: "Account is deactivated",
       });
     }
 
@@ -227,7 +223,7 @@ const login = async (req, res, next) => {
       return res.status(401).json({
         message: "Invalid credentials",
         data: null,
-        error: true,
+        error: "Invalid credentials",
       });
     }
 
@@ -272,7 +268,7 @@ const login = async (req, res, next) => {
         return res.status(500).json({
           message: "Failed to send login verification email",
           data: null,
-          error: true,
+          error: "Failed to send login verification email",
         });
       }
     }
@@ -339,12 +335,20 @@ const getMe = async (req, res, next) => {
     });
 
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({
+          message: "User not found",
+          data: null,
+          error: "User not found",
+        });
     }
 
     console.log(user);
 
-    res.status(200).json({ message: "User fetched successfully", data: user, error: false });
+    res
+      .status(200)
+      .json({ message: "User fetched successfully", data: user, error: false });
   } catch (err) {
     console.error(err);
     res.status(500).json({
@@ -368,7 +372,7 @@ const getProfile = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found",
         data: null,
-        error: true,
+        error: "User not found",
       });
     }
 
@@ -448,7 +452,7 @@ const forgotPassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Email is required",
         data: null,
-        error: true,
+        error: "Email is required",
       });
     }
 
@@ -458,7 +462,7 @@ const forgotPassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Please provide a valid email",
         data: null,
-        error: true,
+        error: "Please provide a valid email",
       });
     }
 
@@ -471,7 +475,7 @@ const forgotPassword = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found with this email",
         data: null,
-        error: true,
+        error: "User not found with this email",
       });
     }
 
@@ -494,7 +498,7 @@ const forgotPassword = async (req, res, next) => {
       return res.status(500).json({
         message: "Failed to send password reset email",
         data: null,
-        error: true,
+        error: "Failed to send password reset email",
       });
     }
 
@@ -525,7 +529,7 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Token and password are required",
         data: null,
-        error: true,
+        error: "Token and password are required",
       });
     }
 
@@ -534,7 +538,7 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Password must be at least 6 characters long",
         data: null,
-        error: true,
+        error: "Password must be at least 6 characters long",
       });
     }
 
@@ -549,7 +553,7 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Invalid or expired reset token",
         data: null,
-        error: true,
+        error: "Invalid or expired reset token",
       });
     }
 
@@ -563,7 +567,7 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Reset token has expired",
         data: null,
-        error: true,
+        error: "Reset token has expired",
       });
     }
 
@@ -601,7 +605,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Email and verification code are required",
         data: null,
-        error: true,
+        error: "Email and verification code are required",
       });
     }
 
@@ -611,7 +615,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Please provide a valid email",
         data: null,
-        error: true,
+        error: "Please provide a valid email",
       });
     }
 
@@ -624,7 +628,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found with this email",
         data: null,
-        error: true,
+        error: "User not found with this email",
       });
     }
 
@@ -633,7 +637,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "No verification token found for this user",
         data: null,
-        error: true,
+        error: "No verification token found for this user",
       });
     }
 
@@ -642,7 +646,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Invalid verification code",
         data: null,
-        error: true,
+        error: "Invalid verification code",
       });
     }
 
@@ -655,7 +659,7 @@ const verifyEmailCode = async (req, res, next) => {
       return res.status(400).json({
         message: "Verification code has expired",
         data: null,
-        error: true,
+        error: "Verification code has expired",
       });
     }
 
@@ -699,7 +703,7 @@ const resendVerification = async (req, res, next) => {
       return res.status(400).json({
         message: "Email is required",
         data: null,
-        error: true,
+        error: "Email is required",
       });
     }
 
@@ -709,7 +713,7 @@ const resendVerification = async (req, res, next) => {
       return res.status(400).json({
         message: "Please provide a valid email",
         data: null,
-        error: true,
+        error: "Please provide a valid email",
       });
     }
     const userRepository = AppDataSource.getRepository(User);
@@ -718,14 +722,14 @@ const resendVerification = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found with this email",
         data: null,
-        error: true,
+        error: "User not found with this email",
       });
     }
     if (user.isVerified) {
       return res.status(400).json({
         message: "Email is already verified",
         data: null,
-        error: true,
+        error: "Email is already verified",
       });
     }
     // Generate a new 6-digit numeric email verification code
@@ -748,7 +752,7 @@ const resendVerification = async (req, res, next) => {
       return res.status(500).json({
         message: "Failed to send verification email",
         data: null,
-        error: true,
+        error: "Failed to send verification email",
       });
     }
     res.status(200).json({
@@ -776,7 +780,7 @@ const changePassword = async (req, res, next) => {
       return res.status(401).json({
         message: "Unauthorized",
         data: null,
-        error: true,
+        error: "Unauthorized",
       });
     }
 
@@ -787,7 +791,7 @@ const changePassword = async (req, res, next) => {
       return res.status(400).json({
         message: "New password must be at least 6 characters long",
         data: null,
-        error: true,
+        error: "New password must be at least 6 characters long",
       });
     }
 
@@ -800,7 +804,7 @@ const changePassword = async (req, res, next) => {
       return res.status(404).json({
         message: "User not found",
         data: null,
-        error: true,
+        error: "User not found",
       });
     }
 
@@ -809,7 +813,7 @@ const changePassword = async (req, res, next) => {
       return res.status(400).json({
         message: "Old password is incorrect",
         data: null,
-        error: true,
+        error: "Old password is incorrect",
       });
     }
 

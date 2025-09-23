@@ -59,25 +59,31 @@ const createUser = async (req, res, next) => {
     if (!email) {
       return res
         .status(400)
-        .json({ message: "Email is required", data: null, error: true });
+        .json({
+          message: "Email is required",
+          data: null,
+          error: "Email is required",
+        });
     }
     if (!password) {
       return res
         .status(400)
-        .json({ message: "Password is required", data: null, error: true });
+        .json({
+          message: "Password is required",
+          data: null,
+          error: "Password is required",
+        });
     }
 
     const userRepository = AppDataSource.getRepository(User);
     const existingUser = await userRepository.findOne({ where: { email } });
 
     if (existingUser) {
-      return res
-        .status(409)
-        .json({
-          message: "User with this email already exists",
-          data: null,
-          error: true,
-        });
+      return res.status(409).json({
+        message: "User with this email already exists",
+        data: null,
+        error: "User with this email already exists",
+      });
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
@@ -170,18 +176,26 @@ const getUserById = async (req, res, next) => {
     if (!userId) {
       return res
         .status(400)
-        .json({ message: "User ID is required", data: null, error: true });
+        .json({
+          message: "User ID is required",
+          data: null,
+          error: "User ID is required",
+        });
     }
 
     const userRepository = AppDataSource.getRepository(User);
     const user = await userRepository.findOne({
       where: { id: userId },
-      relations: ["workspaces"]
+      relations: ["workspaces"],
     });
     if (!user) {
       return res
         .status(404)
-        .json({ message: "User not found", data: null, error: true });
+        .json({
+          message: "User not found",
+          data: null,
+          error: "User not found",
+        });
     }
 
     res.status(200).json({
@@ -203,7 +217,11 @@ const updateUser = async (req, res, next) => {
     if (!userId) {
       return res
         .status(400)
-        .json({ message: "User ID is required", data: null, error: true });
+        .json({
+          message: "User ID is required",
+          data: null,
+          error: "User ID is required",
+        });
     }
 
     const userRepository = AppDataSource.getRepository(User);
@@ -212,7 +230,11 @@ const updateUser = async (req, res, next) => {
     if (!user) {
       return res
         .status(404)
-        .json({ message: "User not found", data: null, error: true });
+        .json({
+          message: "User not found",
+          data: null,
+          error: "User not found",
+        });
     }
 
     if (updateData.email && updateData.email !== user.email) {
@@ -220,13 +242,11 @@ const updateUser = async (req, res, next) => {
         where: { email: updateData.email },
       });
       if (existingUser) {
-        return res
-          .status(409)
-          .json({
-            message: "Email is already taken by another user",
-            data: null,
-            error: true,
-          });
+        return res.status(409).json({
+          message: "Email is already taken by another user",
+          data: null,
+          error: "Email is already taken by another user",
+        });
       }
     }
 
@@ -255,13 +275,11 @@ const assignRole = async (req, res, next) => {
     const { role } = req.body;
 
     if (!userId || !role) {
-      return res
-        .status(400)
-        .json({
-          message: "User ID and role are required",
-          data: null,
-          error: true,
-        });
+      return res.status(400).json({
+        message: "User ID and role are required",
+        data: null,
+        error: "User ID and role are required",
+      });
     }
 
     const userRepository = AppDataSource.getRepository(User);
@@ -270,17 +288,19 @@ const assignRole = async (req, res, next) => {
     if (!user) {
       return res
         .status(404)
-        .json({ message: "User not found", data: null, error: true });
+        .json({
+          message: "User not found",
+          data: null,
+          error: "User not found",
+        });
     }
 
     if (req.user.id === userId && role !== "admin") {
-      return res
-        .status(400)
-        .json({
-          message: "You cannot change your own admin role",
-          data: null,
-          error: true,
-        });
+      return res.status(400).json({
+        message: "You cannot change your own admin role",
+        data: null,
+        error: "You cannot change your own admin role",
+      });
     }
 
     user.role = role;
@@ -304,7 +324,11 @@ const deleteUser = async (req, res, next) => {
     if (!userId) {
       return res
         .status(400)
-        .json({ message: "User ID is required", data: null, error: true });
+        .json({
+          message: "User ID is required",
+          data: null,
+          error: "User ID is required",
+        });
     }
 
     const userRepository = AppDataSource.getRepository(User);
@@ -313,17 +337,19 @@ const deleteUser = async (req, res, next) => {
     if (!user) {
       return res
         .status(404)
-        .json({ message: "User not found", data: null, error: true });
+        .json({
+          message: "User not found",
+          data: null,
+          error: "User not found",
+        });
     }
 
     if (req.user.id === userId) {
-      return res
-        .status(400)
-        .json({
-          message: "You cannot delete your own account",
-          data: null,
-          error: true,
-        });
+      return res.status(400).json({
+        message: "You cannot delete your own account",
+        data: null,
+        error: "You cannot delete your own account",
+      });
     }
 
     user.isDeleted = true;

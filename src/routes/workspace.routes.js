@@ -9,7 +9,7 @@ const {
   deleteWorkspace,
   addUserToWorkspace,
   removeUserFromWorkspace,
-  removeInvitedMemberFromWorkspace
+  removeInvitedMemberFromWorkspace,
 } = require("../controllers/workspace.controller");
 
 // All routes require authentication
@@ -21,10 +21,17 @@ router.get("/:workspaceId", getWorkspaceById);
 router.put("/:workspaceId", updateWorkspace);
 router.delete("/:workspaceId", deleteWorkspace);
 
-
 // Workspace invitation routes
 router.post("/:workspaceId/invite", authenticate, addUserToWorkspace);
-router.post("/:workspaceId/remove-member", authenticate, removeUserFromWorkspace);
-router.post("/:workspaceId/remove-invitedMember", authenticate, removeInvitedMemberFromWorkspace);
+router.delete(
+  "/:workspaceId/remove-member/:memberId",
+  authenticate,
+  removeUserFromWorkspace
+);
+router.delete(
+  "/:workspaceId/remove-invitedMember/:email",
+  authenticate,
+  removeInvitedMemberFromWorkspace
+);
 
 module.exports = router;

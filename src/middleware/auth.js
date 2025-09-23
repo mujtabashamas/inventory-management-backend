@@ -21,7 +21,7 @@ const authenticate = async (req, res, next) => {
     const workspaceRepository = AppDataSource.getRepository(Workspace);
     const user = await userRepository.findOne({
       where: { id: decoded.id },
-      relations: ["workspaces", "ownedWorkspace"]
+      relations: ["workspaces"]
     });
 
     if (!user) {
@@ -40,6 +40,15 @@ const authenticate = async (req, res, next) => {
       });
     }
 
+    if (user.isDeleted) {
+      return res.status(401).json({
+        message: 'User account is deleted',
+        data: null,
+        error: true
+      });
+    }
+
+    console.log("user", user);
     req.user = user;
     next();
   } catch (error) {

@@ -80,6 +80,10 @@ module.exports = new EntitySchema({
       type: "boolean",
       default: true
     },
+    isDeleted: {
+      type: "boolean",
+      default: false
+    },
     isVerified: {
       type: "boolean",
       default: false
@@ -126,14 +130,6 @@ module.exports = new EntitySchema({
     }
   },
   relations: {
-    // The workspace that the user owns
-    ownedWorkspace: {
-      type: "one-to-one",
-      target: "Workspace",
-      inverseSide: "owner",
-      nullable: true
-    },
-    // Workspaces where the user is a member
     workspaces: {
       type: "many-to-many",
       target: "Workspace",

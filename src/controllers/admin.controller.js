@@ -18,6 +18,7 @@ const buildUserResponse = (user) => {
     isActive,
     isVerified,
     lastLogin,
+    isDeleted,
     createdAt,
     updatedAt,
   } = user;
@@ -37,6 +38,7 @@ const buildUserResponse = (user) => {
     isActive,
     isVerified,
     lastLogin,
+    isDeleted,
     createdAt,
     updatedAt,
   };
@@ -174,7 +176,7 @@ const getUserById = async (req, res, next) => {
     const userRepository = AppDataSource.getRepository(User);
     const user = await userRepository.findOne({
       where: { id: userId },
-      relations: ["workspaces", "ownedWorkspace"]
+      relations: ["workspaces"]
     });
     if (!user) {
       return res
@@ -324,6 +326,7 @@ const deleteUser = async (req, res, next) => {
         });
     }
 
+    user.isDeleted = true;
     user.isActive = false;
     await userRepository.save(user);
 

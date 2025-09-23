@@ -76,18 +76,6 @@ module.exports = new EntitySchema({
     }
   },
   relations: {
-    // The owner of this workspace
-    owner: {
-      type: "many-to-one", // Changed to many-to-one to avoid circular reference
-      target: "User",
-      joinColumn: {
-        name: "ownerId",
-        referencedColumnName: "id"
-      },
-      nullable: false,
-      onDelete: "CASCADE"
-    },
-    // Members of this workspace
     members: {
       type: "many-to-many",
       target: "User",

@@ -19,8 +19,14 @@ const generateToken = (id) => {
 
 const register = async (req, res, next) => {
   try {
-    const { email, password, firstName, lastName, role = "user" } = req.body;
-    const { invitation } = req.query;
+    const {
+      email,
+      password,
+      firstName,
+      lastName,
+      role = "user",
+      invitation,
+    } = req.body;
 
     // Validation
     if (!email || !password) {
@@ -92,6 +98,15 @@ const register = async (req, res, next) => {
       });
 
       if (workspace) {
+        // check if user is invited or not
+        const isInvited = workspace.invitedMembers.includes(savedUser.email);
+        if (!isInvited) {
+          return res.status(403).json({
+            message: "You are not invited to this workspace",
+            data: null,
+            error: "You are not invited to this workspace",
+          });
+        }
         // Add user as member if not already
         const isAlreadyMember = workspace.members.some(
           (m) => m.id === savedUser.id
@@ -335,13 +350,11 @@ const getMe = async (req, res, next) => {
     });
 
     if (!user) {
-      return res
-        .status(404)
-        .json({
-          message: "User not found",
-          data: null,
-          error: "User not found",
-        });
+      return res.status(404).json({
+        message: "User not found",
+        data: null,
+        error: "User not found",
+      });
     }
 
     console.log(user);

@@ -69,7 +69,7 @@ module.exports = new EntitySchema({
     invitedMembers: {
       type: "jsonb",
       nullable: true,
-      default: null,
+      default: [],
     },
     ownerId: {
       type: "uuid",

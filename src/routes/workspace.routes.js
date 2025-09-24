@@ -7,9 +7,9 @@ const {
   getWorkspaceById,
   updateWorkspace,
   deleteWorkspace,
-  toggleWorkspaceStatus,
-  getWorkspaceStats,
-  getWorkspaceInvitations
+  addUserToWorkspace,
+  removeUserFromWorkspace,
+  removeInvitedMemberFromWorkspace,
 } = require("../controllers/workspace.controller");
 
 // All routes require authentication
@@ -21,9 +21,17 @@ router.get("/:workspaceId", getWorkspaceById);
 router.put("/:workspaceId", updateWorkspace);
 router.delete("/:workspaceId", deleteWorkspace);
 
-// Workspace management
-router.patch("/:workspaceId/toggle-status", toggleWorkspaceStatus);
-router.get("/:workspaceId/stats", getWorkspaceStats);
-router.get("/:workspaceId/invitations", authenticate, getWorkspaceInvitations);
+// Workspace invitation routes
+router.post("/:workspaceId/invite", authenticate, addUserToWorkspace);
+router.delete(
+  "/:workspaceId/remove-member/:memberId",
+  authenticate,
+  removeUserFromWorkspace
+);
+router.delete(
+  "/:workspaceId/remove-invitedMember/:email",
+  authenticate,
+  removeInvitedMemberFromWorkspace
+);
 
 module.exports = router;

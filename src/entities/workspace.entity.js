@@ -51,15 +51,6 @@ module.exports = new EntitySchema({
       type: "boolean",
       default: true,
     },
-    createdAt: {
-      type: "timestamp",
-      default: () => "CURRENT_TIMESTAMP",
-    },
-    updatedAt: {
-      type: "timestamp",
-      default: () => "CURRENT_TIMESTAMP",
-      onUpdate: "CURRENT_TIMESTAMP",
-    },
     inviteCode: {
       type: "varchar",
       length: 6,
@@ -75,6 +66,16 @@ module.exports = new EntitySchema({
       type: "uuid",
       nullable: false,
     },
+    createdAt: {
+      type: "timestamp",
+      default: () => "CURRENT_TIMESTAMP",
+    },
+    updatedAt: {
+      type: "timestamp",
+      default: () => "CURRENT_TIMESTAMP",
+      onUpdate: "CURRENT_TIMESTAMP",
+    },
+
   },
   relations: {
     members: {
@@ -91,6 +92,11 @@ module.exports = new EntitySchema({
           referencedColumnName: "id",
         },
       },
+    },
+    storerooms: {
+      type: "one-to-many",
+      target: "Storeroom",
+      inverseSide: "workspace",
     },
   },
 });

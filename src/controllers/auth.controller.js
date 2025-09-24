@@ -87,7 +87,6 @@ const register = async (req, res, next) => {
     savedUser.emailVerificationToken = verificationToken;
     savedUser.emailVerificationExpires = verificationExpiry;
     console.log("emailVerificationToken", savedUser.emailVerificationToken);
-    console.log("emailVerificationExpires", savedUser.emailVerificationExpires);
     await userRepository.save(savedUser);
 
     // 🔑 Handle invitation logic
@@ -332,22 +331,55 @@ const getMe = async (req, res, next) => {
     const userId = req.user.id;
     const userRepository = AppDataSource.getRepository(User);
 
-    const user = await userRepository.findOne({
-      where: { id: userId },
-      select: [
-        "id",
-        "email",
-        "firstName",
-        "lastName",
-        "phone",
-        "role",
-        "userType",
-        "isActive",
-        "isVerified",
-        "createdAt",
-      ],
-      relations: ["workspaces"],
-    });
+    const user = await userRepository
+      .createQueryBuilder("user")
+      .leftJoin("user.workspaces", "workspace")
+      .leftJoin("workspace.storerooms", "storeroom")
+      .leftJoin("workspace.members", "member")
+      .select([
+        "user.id",
+        "user.email",
+        "user.firstName",
+        "user.lastName",
+        "user.phone",
+        "user.role",
+        "user.userType",
+        "user.isActive",
+        "user.isVerified",
+        "user.createdAt",
+      ])
+      .addSelect([
+        "workspace.id",
+        "workspace.name",
+        "workspace.description",
+        "workspace.industry",
+        "workspace.address",
+        "workspace.email",
+        "workspace.website",
+        "workspace.logo",
+        "workspace.isActive",
+        "workspace.ownerId",
+        "workspace.createdAt",
+        "workspace.updatedAt",
+      ])
+      .addSelect([
+        "storeroom.id",
+        "storeroom.name",
+        "storeroom.description",
+        "storeroom.location",
+        "storeroom.createdAt",
+      ])
+      .addSelect([
+        "member.id",
+        "member.email",
+        "member.firstName",
+        "member.lastName",
+        "member.userType",
+      ])
+      .where("user.id = :id", { id: userId })
+      .getOne();
+
+
 
     if (!user) {
       return res.status(404).json({
@@ -356,8 +388,6 @@ const getMe = async (req, res, next) => {
         error: "User not found",
       });
     }
-
-    console.log(user);
 
     res
       .status(200)
@@ -366,54 +396,6 @@ const getMe = async (req, res, next) => {
     console.error(err);
     res.status(500).json({
       message: "User fetch failed",
-      data: null,
-      error: err.message,
-    });
-  }
-};
-
-const getProfile = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-
-    const userRepository = AppDataSource.getRepository(User);
-    const user = await userRepository.findOne({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-        data: null,
-        error: "User not found",
-      });
-    }
-
-    res.status(200).json({
-      message: "Profile fetched successfully",
-      data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          userType: user.userType,
-          isOnboarded: user.isOnboarded,
-          bio: user.bio,
-          avatar: user.avatar,
-          phone: user.phone,
-          dateOfBirth: user.dateOfBirth,
-          address: user.address,
-          preferences: user.preferences,
-          isPublic: user.isPublic,
-        },
-      },
-      error: false,
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({
-      message: "Profile fetch failed",
       data: null,
       error: err.message,
     });

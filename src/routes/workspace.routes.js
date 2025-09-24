@@ -10,6 +10,7 @@ const {
   addUserToWorkspace,
   removeUserFromWorkspace,
   removeInvitedMemberFromWorkspace,
+  assignUserType
 } = require("../controllers/workspace.controller");
 
 // All routes require authentication
@@ -33,5 +34,6 @@ router.delete(
   authenticate,
   removeInvitedMemberFromWorkspace
 );
+router.post("/:workspaceId/assign-user-type", authenticate, assignUserType);
 
 module.exports = router;

@@ -4,6 +4,8 @@ const CONSTANTS = require("../constants");
 // Import entities
 const User = require("../entities/user.entity");
 const Workspace = require("../entities/workspace.entity");
+const Storeroom = require("../entities/storeroom.entity");
+const UserLogs = require("../entities/userLogs.entity");
 
 const AppDataSource = new DataSource({
   type: "postgres",
@@ -12,7 +14,7 @@ const AppDataSource = new DataSource({
   dropSchema:
     CONSTANTS.NODE_ENV === "development" && process.env.DROP_SCHEMA === "true", // Add this temporarily
   logging: CONSTANTS.NODE_ENV === "development",
-  entities: [User, Workspace],
+  entities: [User, Workspace, Storeroom, UserLogs],
   migrations: ["src/migrations/*.js"],
   subscribers: ["src/subscribers/*.js"],
   ssl: { rejectUnauthorized: false }, // Neon requires SSL

@@ -12,6 +12,7 @@ const authRoutes = require("../routes/auth.routes");
 const adminRoutes = require("../routes/admin.routes");
 const userRoutes = require("../routes/user.routes");
 const workspaceRoutes = require("../routes/workspace.routes");
+const storeroomRoutes = require("../routes/storeroom.routes");
 
 const app = express();
 
@@ -28,7 +29,6 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
-// CORS configuration
 // CORS configuration
 app.use(
   cors({
@@ -68,6 +68,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/workspaces", workspaceRoutes);
+app.use("/api/storerooms", storeroomRoutes);
 
 const start = async () => {
   try {

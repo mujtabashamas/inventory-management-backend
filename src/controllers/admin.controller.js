@@ -107,9 +107,9 @@ const createUser = async (req, res, next) => {
       data: buildUserResponse(savedUser),
       error: false,
     });
-  } catch (error) {
-    console.error("Create user error:", error);
-    next(error);
+  } catch (err) {
+    console.error("Create user error:", err);
+    res.status(500).json({ message: "Error creating user", data: null, error: err.message });
   }
 };
 
@@ -163,9 +163,9 @@ const getAllUsers = async (req, res, next) => {
       },
       error: false,
     });
-  } catch (error) {
-    console.error("Get all users error:", error);
-    next(error);
+  } catch (err) {
+    console.error("Get all users error:", err);
+    res.status(500).json({ message: "Error fetching users", data: null, error: err.message });
   }
 };
 
@@ -203,9 +203,9 @@ const getUserById = async (req, res, next) => {
       data: buildUserResponse(user),
       error: false,
     });
-  } catch (error) {
-    console.error("Get user by ID error:", error);
-    next(error);
+  } catch (err) {
+    console.error("Get user by ID error:", err);
+    res.status(500).json({ message: "Error fetching user", data: null, error: err.message });
   }
 };
 
@@ -263,9 +263,9 @@ const updateUser = async (req, res, next) => {
       data: buildUserResponse(updatedUser),
       error: false,
     });
-  } catch (error) {
-    console.error("Update user error:", error);
-    next(error);
+  } catch (err) {
+    console.error("Update user error:", err);
+    res.status(500).json({ message: "Error updating user", data: null, error: err.message });
   }
 };
 
@@ -311,9 +311,9 @@ const assignRole = async (req, res, next) => {
       data: buildUserResponse(updatedUser),
       error: false,
     });
-  } catch (error) {
-    console.error("Assign role error:", error);
-    next(error);
+  } catch (err) {
+    console.error("Assign role error:", err);
+    res.status(500).json({ message: "Error assigning role", data: null, error: err.message });
   }
 };
 
@@ -361,9 +361,9 @@ const deleteUser = async (req, res, next) => {
       data: { userId },
       error: false,
     });
-  } catch (error) {
-    console.error("Delete user error:", error);
-    next(error);
+  } catch (err) {
+    console.error("Delete user error:", err);
+    res.status(500).json({ message: "Error deleting user", data: null, error: err.message });
   }
 };
 
@@ -379,9 +379,9 @@ const getWaitlist = async (req, res, next) => {
       data: waitlist, // raw rows from the table
       error: false,
     });
-  } catch (error) {
-    console.error("Get waitlist error:", error);
-    next(error);
+  } catch (err) {
+    console.error("Get waitlist error:", err);
+    res.status(500).json({ message: "Error fetching waitlist", data: null, error: err.message });
   }
 };
 

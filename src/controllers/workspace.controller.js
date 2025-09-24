@@ -2,6 +2,7 @@ const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
 const Workspace = require("../entities/workspace.entity");
 const { sendWorkspaceInvitationEmail } = require("../services/email.service");
+const { canManageWorkspace } = require("../utils/workspaceAuth");
 
 function generateInviteCode(length = 6) {
   const chars = "0123456789";
@@ -112,12 +113,11 @@ const createWorkspace = async (req, res) => {
 const getWorkspaceById = async (req, res) => {
   try {
     const { workspaceId } = req.params;
-    const userId = req.user.id;
 
     const workspaceRepository = AppDataSource.getRepository(Workspace);
     const workspace = await workspaceRepository.findOne({
       where: { id: workspaceId },
-      relations: ["members"],
+      relations: ["members", "storerooms"],
     });
 
     if (!workspace) {
@@ -129,10 +129,12 @@ const getWorkspaceById = async (req, res) => {
     }
 
     // Check if user has access to this workspace (owner for now)
-    if (workspace.ownerId !== userId) {
-      return res
-        .status(403)
-        .json({ message: "Access denied", data: null, error: "Access denied" });
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res.status(403).json({
+        message: "Only workspace owners or admins can see workspace details",
+        data: null,
+        error: "Access denied",
+      });
     }
 
     res.status(200).json({
@@ -149,6 +151,7 @@ const getWorkspaceById = async (req, res) => {
           website: workspace.website,
           isActive: workspace.isActive,
           members: workspace.members,
+          storerooms: workspace.storerooms,
           inviteCode: workspace.inviteCode,
           invitedMembers: workspace.invitedMembers,
           createdAt: workspace.createdAt,
@@ -197,11 +200,11 @@ const updateWorkspace = async (req, res) => {
     }
 
     // Check if user is the owner
-    if (workspace.ownerId !== userId) {
+    if (!canManageWorkspace(req.user, workspace)) {
       return res.status(403).json({
-        message: "Only workspace owners can update workspace details",
+        message: "Only workspace owners or admins can update workspace details",
         data: null,
-        error: "Only workspace owners can update workspace details",
+        error: "Access denied",
       });
     }
 
@@ -297,11 +300,11 @@ const deleteWorkspace = async (req, res) => {
     }
 
     // Check if user is owner OR admin
-    if (workspace.ownerId !== userId && userRole !== "admin") {
+    if (!canManageWorkspace(req.user, workspace)) {
       return res.status(403).json({
-        message: "Only workspace owners or admins can delete workspaces",
+        message: "Only workspace owners or admins can deletee workspaces",
         data: null,
-        error: "Only workspace owners or admins can delete workspaces",
+        error: "Access denied",
       });
     }
 
@@ -348,6 +351,12 @@ const addUserToWorkspace = async (req, res) => {
         data: null,
         error: "Workspace not found",
       });
+    }
+
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res
+        .status(400)
+        .json({ message: "Only workspace owners or admins can invite members", data: null, error: "Access denied" });
     }
 
     if (!workspace.invitedMembers) {
@@ -414,7 +423,6 @@ const removeUserFromWorkspace = async (req, res) => {
     const userId = req.user.id;
     const { workspaceId, memberId } = req.params;
 
-    const userRepository = AppDataSource.getRepository(User);
     const workspaceRepository = AppDataSource.getRepository(Workspace);
 
     const workspace = await workspaceRepository.findOne({
@@ -430,11 +438,10 @@ const removeUserFromWorkspace = async (req, res) => {
       });
     }
 
-    // Check if user is the owner
-    if (userId !== workspace.ownerId) {
+    if (!canManageWorkspace(req.user, workspace)) {
       return res
         .status(400)
-        .json({ message: "Access denied", data: null, error: "Access denied" });
+        .json({ message: "Only workspace owners or admins can remove members", data: null, error: "Access denied" });
     }
 
     if (memberId === userId) {
@@ -478,7 +485,6 @@ const removeInvitedMemberFromWorkspace = async (req, res) => {
     const userId = req.user.id;
     const { workspaceId, email } = req.params;
 
-    const userRepository = AppDataSource.getRepository(User);
     const workspaceRepository = AppDataSource.getRepository(Workspace);
 
     const workspace = await workspaceRepository.findOne({
@@ -494,11 +500,10 @@ const removeInvitedMemberFromWorkspace = async (req, res) => {
       });
     }
 
-    // Check if user is the owner
-    if (userId !== workspace.ownerId) {
+    if (!canManageWorkspace(req.user, workspace)) {
       return res
         .status(400)
-        .json({ message: "Access denied", data: null, error: "Access denied" });
+        .json({ message: "Only workspace owners or admins can remove invited members", data: null, error: "Access denied" });
     }
 
     if (email === req.user.email) {
@@ -537,6 +542,82 @@ const removeInvitedMemberFromWorkspace = async (req, res) => {
   }
 };
 
+const assignUserType = async (req, res) => {
+  try {
+    const { workspaceId } = req.params;
+    const { userId, type } = req.body;
+
+    console.log("1\n\n\n\n");
+    const workspaceRepo = AppDataSource.getRepository("Workspace");
+    const workspace = await workspaceRepo.findOne({
+      where: { id: workspaceId },
+      relations: ["members"],
+    });
+
+    if (!workspace) {
+      return res.status(404).json({
+        message: "Workspace not found",
+        data: null,
+        error: "Workspace not found",
+      });
+    }
+
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res
+        .status(400)
+        .json({ message: "Only workspace owners or admins can assign user types", data: null, error: "Access denied" });
+    }
+
+    if (userId === req.user.id) {
+      return res.status(400).json({
+        message: "Cannot assign user type to owner",
+        data: null,
+        error: "Cannot assign user type to owner",
+      });
+    }
+
+    if (type !== "technician" && type !== "admin") {
+      return res.status(400).json({
+        message: "Invalid user type",
+        data: null,
+        error: "Invalid user type",
+      });
+    }
+
+    const userRepo = AppDataSource.getRepository("User");
+    const user = await userRepo.findOne({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+        data: null,
+        error: "User not found",
+      });
+    }
+    if (user.userType !== type) {
+      user.userType = type;
+      await userRepo.save(user);
+    }
+
+    res.status(200).json({
+      message: "User type updated successfully",
+      data: null,
+      error: false,
+    });
+
+  }
+  catch (err) {
+    console.error("Error assigning user type:", err);
+    res.status(500).json({
+      message: "Error assigning user type",
+      data: null,
+      error: err.message,
+    });
+  }
+}
+
 module.exports = {
   createWorkspace,
   getWorkspaceById,
@@ -545,4 +626,5 @@ module.exports = {
   addUserToWorkspace,
   removeUserFromWorkspace,
   removeInvitedMemberFromWorkspace,
+  assignUserType,
 };

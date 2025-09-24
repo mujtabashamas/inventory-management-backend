@@ -37,7 +37,7 @@ module.exports = new EntitySchema({
     },
     userType: {
       type: "enum",
-      enum: ["owner", "technician"],
+      enum: ["owner", "technician", "admin"],
       default: "technician",
     },
     image: {

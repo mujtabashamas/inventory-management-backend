@@ -6,7 +6,7 @@ const { canManageWorkspace } = require("../utils/workspaceAuth");
 // Create a new storeroom
 const createStoreroom = async (req, res) => {
   try {
-    const { name, description, location, workspaceId } = req.body;
+    const { name, description, workspaceId } = req.body;
 
     if (!name || name.trim().length === 0) {
       return res.status(400).json({
@@ -58,7 +58,6 @@ const createStoreroom = async (req, res) => {
     const storeroom = storeroomRepository.create({
       name: name.trim(),
       description: description?.trim() || null,
-      location: location?.trim() || null,
       workspaceId: workspaceId,
     });
 
@@ -70,7 +69,6 @@ const createStoreroom = async (req, res) => {
         id: storeroom.id,
         name: storeroom.name,
         description: storeroom.description,
-        location: storeroom.location,
         workspaceId: storeroom.workspaceId,
       },
       error: false,
@@ -95,7 +93,7 @@ const getStoreroomById = async (req, res) => {
 
     const storeroom = await storeroomRepository.findOne({
       where: { id: storeroomId },
-      relations: ["workspace"],
+      relations: ["workspace", "locations"],
     });
 
     const workspace = await workspaceRepository.findOne({
@@ -126,9 +124,9 @@ const getStoreroomById = async (req, res) => {
           id: storeroom.id,
           name: storeroom.name,
           description: storeroom.description,
-          location: storeroom.location,
           workspaceId: storeroom.workspaceId,
-          workspace: storeroom.workspace
+          workspace: storeroom.workspace,
+          locations: storeroom.locations,
         },
       },
       error: false,
@@ -146,11 +144,7 @@ const getStoreroomById = async (req, res) => {
 const updateStoreroom = async (req, res) => {
   try {
     const { storeroomId } = req.params;
-    const {
-      name,
-      description,
-      location,
-    } = req.body;
+    const { name, description } = req.body;
 
     const storeroomRepository = AppDataSource.getRepository(Storeroom);
     const workspaceRepository = AppDataSource.getRepository(Workspace);
@@ -219,8 +213,7 @@ const updateStoreroom = async (req, res) => {
           id: storeroom.id,
           name: storeroom.name,
           description: storeroom.description,
-          location: storeroom.location,
-          workspace: storeroom.workspace
+          workspace: storeroom.workspace,
         },
       },
       error: false,
@@ -288,5 +281,5 @@ module.exports = {
   createStoreroom,
   getStoreroomById,
   updateStoreroom,
-  removeStoreroom
+  removeStoreroom,
 };

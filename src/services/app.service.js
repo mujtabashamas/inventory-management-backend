@@ -13,6 +13,8 @@ const adminRoutes = require("../routes/admin.routes");
 const userRoutes = require("../routes/user.routes");
 const workspaceRoutes = require("../routes/workspace.routes");
 const storeroomRoutes = require("../routes/storeroom.routes");
+const locationRoutes = require("../routes/location.routes");
+const itemRoutes = require("../routes/item.routes");
 
 const app = express();
 
@@ -69,6 +71,8 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/storerooms", storeroomRoutes);
+app.use("/api/locations", locationRoutes);
+app.use("/api/items", itemRoutes);
 
 const start = async () => {
   try {

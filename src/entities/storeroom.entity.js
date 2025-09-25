@@ -18,11 +18,6 @@ module.exports = new EntitySchema({
       type: "text",
       nullable: true,
     },
-    location: {
-      type: "varchar",
-      length: 255,
-      nullable: true,
-    },
     workspaceId: {
       type: "uuid",
       nullable: false,
@@ -42,5 +37,10 @@ module.exports = new EntitySchema({
       },
       onDelete: "CASCADE", // if workspace deleted, delete storerooms
     },
+    locations: {
+      type: "one-to-many",
+      target: "Location",
+      inverseSide: "storeroom",
+    },
   },
-}); 
+});

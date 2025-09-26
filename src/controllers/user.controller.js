@@ -3,50 +3,6 @@ const crypto = require("crypto");
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
 
-// Get user profile
-const getProfile = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const userRepository = AppDataSource.getRepository(User);
-
-    const user = await userRepository.findOne({
-      where: { id: userId },
-      select: [
-        "id",
-        "email",
-        "firstName",
-        "lastName",
-        "phone",
-        "role",
-        "userType",
-        "isActive",
-        "isVerified",
-        "createdAt",
-      ],
-      relations: ["workspaces"],
-    });
-
-    if (!user) {
-      return res
-        .status(404)
-        .json({
-          message: "User not found",
-          data: null,
-          error: "User not found",
-        });
-    }
-
-    res
-      .status(200)
-      .json({ message: "User data fetched", data: user, error: false });
-  } catch (err) {
-    console.error("Error fetching user profile:", err);
-    res
-      .status(500)
-      .json({ message: "User not fetched", data: null, error: err.message });
-  }
-};
-
 // Update user profile (need to work on this)
 const updateProfile = async (req, res) => {
   try {
@@ -159,7 +115,6 @@ const changePassword = async (req, res) => {
 };
 
 module.exports = {
-  getProfile,
   updateProfile,
   changePassword,
 };

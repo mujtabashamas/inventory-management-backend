@@ -1,7 +1,6 @@
 const jwt = require("jsonwebtoken");
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
-const Workspace = require("../entities/workspace.entity");
 const CONSTANTS = require("../constants");
 
 const authenticate = async (req, res, next) => {
@@ -18,7 +17,6 @@ const authenticate = async (req, res, next) => {
 
     const decoded = jwt.verify(token, CONSTANTS.JWT_SECRET);
     const userRepository = AppDataSource.getRepository(User);
-    const workspaceRepository = AppDataSource.getRepository(Workspace);
     const user = await userRepository.findOne({
       where: { id: decoded.id },
       relations: ["workspaces"]
@@ -47,6 +45,10 @@ const authenticate = async (req, res, next) => {
         error: true
       });
     }
+
+    user.workspace = user.workspaces[0] || null;
+    delete user.workspaces;
+    delete user.password;
 
     req.user = user;
     next();

@@ -2,11 +2,12 @@ const { AppDataSource } = require("../services/postgres.service");
 const Storeroom = require("../entities/storeroom.entity");
 const Workspace = require("../entities/workspace.entity");
 const { canManageWorkspace } = require("../utils/workspaceAuth");
+const { Like } = require("typeorm");
 
 // Create a new storeroom
 const createStoreroom = async (req, res) => {
   try {
-    const { name, description, workspaceId } = req.body;
+    const { name, description, icon, image, type, workspaceId } = req.body;
 
     if (!name || name.trim().length === 0) {
       return res.status(400).json({
@@ -57,6 +58,9 @@ const createStoreroom = async (req, res) => {
     // Create new storeroom
     const storeroom = storeroomRepository.create({
       name: name.trim(),
+      icon: icon?.trim() || null,
+      image: image?.trim() || null,
+      type: type?.trim() || null,
       description: description?.trim() || null,
       workspaceId: workspaceId,
     });
@@ -83,16 +87,143 @@ const createStoreroom = async (req, res) => {
   }
 };
 
+
+const getAllStorerooms = async (req, res) => {
+  try {
+    const user = req.user;
+    const workspace = user.workspace;
+    if (!workspace) {
+      return res.status(400).json({
+        message: "Workspace ID is required",
+        data: null,
+        error: "Workspace ID is required",
+      });
+    }
+
+    const { search, type } = req.query;
+
+    // Extract pagination parameters from query
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    
+    // Validate pagination parameters
+    if (page < 1) {
+      return res.status(400).json({
+        message: "Page number must be greater than 0",
+        data: null,
+        error: "Invalid page number",
+      });
+    }
+    
+    if (limit < 1 || limit > 100) {
+      return res.status(400).json({
+        message: "Limit must be between 1 and 100",
+        data: null,
+        error: "Invalid limit",
+      });
+    }
+
+    const skip = (page - 1) * limit;
+
+    const storeroomRepository = AppDataSource.getRepository(Storeroom);
+    
+    // Build search conditions
+    const whereConditions = {
+      workspace: { id: workspace.id },
+    };
+
+    // Add search filters
+    const searchConditions = [];
+    
+    if (search && search.trim()) {
+      const searchTerm = `%${search.trim()}%`;
+      searchConditions.push(
+        { ...whereConditions, name: Like(searchTerm) },
+        { ...whereConditions, description: Like(searchTerm) },
+        { ...whereConditions, type: Like(searchTerm) }
+      );
+    }
+
+    // Add type filter
+    if (type && type.trim()) {
+      whereConditions.type = Like(`%${type.trim()}%`);
+    }
+    
+    // Get total count for pagination metadata
+    let totalCount;
+    if (searchConditions.length > 0) {
+      totalCount = await storeroomRepository.count({
+        where: searchConditions,
+      });
+    } else {
+      totalCount = await storeroomRepository.count({
+        where: whereConditions,
+      });
+    }
+    
+    // Fetch paginated storerooms with their associated relations
+    let storerooms;
+    if (searchConditions.length > 0) {
+      storerooms = await storeroomRepository.find({
+        where: searchConditions,
+        relations: ["locations"],
+        skip: skip,
+        take: limit,
+        order: { createdAt: "DESC" }, // Order by creation date, newest first
+      });
+    } else {
+      storerooms = await storeroomRepository.find({
+        where: whereConditions,
+        relations: ["locations"],
+        skip: skip,
+        take: limit,
+        order: { createdAt: "DESC" }, // Order by creation date, newest first
+      });
+    }
+
+    const totalPages = Math.ceil(totalCount / limit);
+    const hasNextPage = page < totalPages;
+    const hasPreviousPage = page > 1;
+
+    res.status(200).json({
+      message: "Storerooms fetched successfully",
+      data: { 
+        storerooms: storerooms,
+        pagination: {
+          currentPage: page,
+          totalPages: totalPages,
+          totalItems: totalCount,
+          itemsPerPage: limit,
+          hasNextPage: hasNextPage,
+          hasPreviousPage: hasPreviousPage,
+        },
+        filters: {
+          search: search || null,
+          type: type || null,
+        }
+      },
+      error: false,
+    });
+  } catch (err) {
+    console.error("Error fetching storerooms:", err);
+    res.status(500).json({
+      message: "Error fetching storerooms",
+      data: null,
+      error: err.message,
+    });
+  }
+};
+
 // Get storeroom details
 const getStoreroomById = async (req, res) => {
   try {
-    const { storeroomId } = req.params;
+    const { id } = req.params;
 
     const storeroomRepository = AppDataSource.getRepository(Storeroom);
     const workspaceRepository = AppDataSource.getRepository(Workspace);
 
     const storeroom = await storeroomRepository.findOne({
-      where: { id: storeroomId },
+      where: { id },
       relations: ["workspace", "locations"],
     });
 
@@ -143,22 +274,26 @@ const getStoreroomById = async (req, res) => {
 
 const updateStoreroom = async (req, res) => {
   try {
-    const { storeroomId } = req.params;
-    const { name, description } = req.body;
+    const { id } = req.params;
+    const { name, description, icon, image, type } = req.body;
 
     const storeroomRepository = AppDataSource.getRepository(Storeroom);
-    const workspaceRepository = AppDataSource.getRepository(Workspace);
 
     const storeroom = await storeroomRepository.findOne({
-      where: { id: storeroomId },
-      relations: ["workspace"],
+      where: { id: id },
+      relations: ["workspace", "workspace.members"],
     });
+    const workspace = storeroom ? storeroom.workspace : null;
 
-    const workspace = await workspaceRepository.findOne({
-      where: { id: storeroom.workspaceId },
-      relations: ["members"],
-    });
+    if (!workspace) {
+      return res.status(404).json({
+        message: "Workspace not found",
+        data: null,
+        error: "Workspace not found",
+      });
+    }
 
+    // Check if user is the owner or admin
     if (!canManageWorkspace(req.user, workspace)) {
       return res.status(403).json({
         message: "Only workspace owners or admins can update storerooms",
@@ -189,7 +324,7 @@ const updateStoreroom = async (req, res) => {
         where: {
           name: name.trim(),
           workspaceId: storeroom.workspaceId,
-          id: storeroomId, // Exclude current storeroom
+          id: id, // Exclude current storeroom
         },
       });
 
@@ -202,8 +337,14 @@ const updateStoreroom = async (req, res) => {
       }
     }
 
-    Object.assign(storeroom, req.body);
 
+    storeroom.name = name ? name.trim() : storeroom.name;
+    storeroom.description = description
+      ? description.trim()
+      : storeroom.description;
+    storeroom.icon = icon ? icon.trim() : storeroom.icon;
+    storeroom.image = image ? image.trim() : storeroom.image;
+    storeroom.type = type ? type.trim() : storeroom.type;
     await storeroomRepository.save(storeroom);
 
     res.status(200).json({
@@ -230,14 +371,23 @@ const updateStoreroom = async (req, res) => {
 
 const removeStoreroom = async (req, res) => {
   try {
-    const { storeroomId } = req.params;
+    const { id } = req.params;
 
     const storeroomRepository = AppDataSource.getRepository(Storeroom);
-    const workspaceRepository = AppDataSource.getRepository(Workspace);
 
     const storeroom = await storeroomRepository.findOne({
-      where: { id: storeroomId },
+      where: { id },
+      relations: ["workspace", "workspace.members"],
     });
+    const workspace = storeroom ? storeroom.workspace : null;
+
+    if (!workspace) {
+      return res.status(404).json({
+        message: "Workspace not found",
+        data: null,
+        error: "Workspace not found",
+      });
+    }
 
     if (!storeroom) {
       return res.status(404).json({
@@ -246,11 +396,6 @@ const removeStoreroom = async (req, res) => {
         error: "Storeroom not found",
       });
     }
-
-    const workspace = await workspaceRepository.findOne({
-      where: { id: storeroom.workspaceId },
-      relations: ["members"],
-    });
 
     if (!canManageWorkspace(req.user, workspace)) {
       return res.status(403).json({
@@ -282,4 +427,5 @@ module.exports = {
   getStoreroomById,
   updateStoreroom,
   removeStoreroom,
+  getAllStorerooms,
 };

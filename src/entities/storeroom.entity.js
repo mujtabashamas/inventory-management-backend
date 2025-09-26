@@ -18,6 +18,21 @@ module.exports = new EntitySchema({
       type: "text",
       nullable: true,
     },
+    icon: {
+      type: "varchar",
+      length: 2550000,
+      nullable: true,
+    },
+    image: {
+      type: "varchar",
+      length: 2550000,
+      nullable: true,
+    },
+    type: {
+      type: "varchar",
+      length: 100,
+      nullable: true,
+    },
     workspaceId: {
       type: "uuid",
       nullable: false,

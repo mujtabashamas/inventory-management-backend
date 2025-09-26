@@ -327,69 +327,10 @@ const login = async (req, res, next) => {
 };
 
 const getMe = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-    const userRepository = AppDataSource.getRepository(User);
-
-    const user = await userRepository
-      .createQueryBuilder("user")
-      .leftJoin("user.workspaces", "workspace")
-      .leftJoin("workspace.storerooms", "storeroom")
-      .leftJoin("workspace.members", "member")
-      .select([
-        "user.id",
-        "user.email",
-        "user.firstName",
-        "user.lastName",
-        "user.phone",
-        "user.role",
-        "user.userType",
-        "user.isActive",
-        "user.isVerified",
-        "user.createdAt",
-      ])
-      .addSelect([
-        "workspace.id",
-        "workspace.name",
-        "workspace.description",
-        "workspace.industry",
-        "workspace.address",
-        "workspace.email",
-        "workspace.website",
-        "workspace.logo",
-        "workspace.isActive",
-        "workspace.ownerId",
-        "workspace.createdAt",
-        "workspace.updatedAt",
-      ])
-      .addSelect([
-        "storeroom.id",
-        "storeroom.name",
-        "storeroom.description",
-        "storeroom.location",
-        "storeroom.createdAt",
-      ])
-      .addSelect([
-        "member.id",
-        "member.email",
-        "member.firstName",
-        "member.lastName",
-        "member.userType",
-      ])
-      .where("user.id = :id", { id: userId })
-      .getOne();
-
-
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-        data: null,
-        error: "User not found",
-      });
-    }
-
-    res
+  try {   
+    let user = req.user;
+    
+    return res
       .status(200)
       .json({ message: "User fetched successfully", data: user, error: false });
   } catch (err) {

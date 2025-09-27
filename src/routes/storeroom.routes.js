@@ -4,10 +4,10 @@ const router = express.Router();
 const { authenticate } = require("../middleware/auth");
 const {
   createStoreroom,
-  getAllStorerooms,
   getStoreroomById,
   updateStoreroom,
   removeStoreroom,
+  getStoreroomLocations,
 } = require("../controllers/storeroom.controller");
 
 // All routes require authentication
@@ -15,9 +15,9 @@ router.use(authenticate);
 
 // Storeroom CRUD operations
 router.post("/", createStoreroom);
-router.get("/", getAllStorerooms);
 router.get("/:id", getStoreroomById);
 router.put("/:id", updateStoreroom);
 router.delete("/:id", removeStoreroom);
+router.get("/:storeroomId/locations", getStoreroomLocations);
 
 module.exports = router;

@@ -292,16 +292,15 @@ const deleteLocation = async (req, res) => {
   }
 };
 
-const getAllLocations = async (req, res) => {
+const getLocationItems = async (req, res) => {
   try {
-    const { storeroomId } = req.params;
-    const { search, type } = req.query;
+    const { locationId } = req.params;
+    const { search, category, brand } = req.query;
 
-    // Extract pagination parameters from query
+    // Extract pagination parameters
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
-    
-    // Validate pagination parameters
+
     if (page < 1) {
       return res.status(400).json({
         message: "Page number must be greater than 0",
@@ -309,7 +308,7 @@ const getAllLocations = async (req, res) => {
         error: "Invalid page number",
       });
     }
-    
+
     if (limit < 1 || limit > 100) {
       return res.status(400).json({
         message: "Limit must be between 1 and 100",
@@ -318,15 +317,27 @@ const getAllLocations = async (req, res) => {
       });
     }
 
-    const skip = (page - 1) * limit;
-
     const locationRepository = AppDataSource.getRepository(Location);
     const storeroomRepository = AppDataSource.getRepository(Storeroom);
     const workspaceRepository = AppDataSource.getRepository(Workspace);
 
-    // Check if storeroom exists
+    // Fetch location with its items
+    const location = await locationRepository.findOne({
+      where: { id: locationId },
+      relations: ["items"], // load items directly
+    });
+
+    if (!location) {
+      return res.status(404).json({
+        message: "Location not found",
+        data: null,
+        error: "Location not found",
+      });
+    }
+
+    // Check storeroom
     const storeroom = await storeroomRepository.findOne({
-      where: { id: storeroomId },
+      where: { id: location.storeroomId },
     });
 
     if (!storeroom) {
@@ -337,7 +348,7 @@ const getAllLocations = async (req, res) => {
       });
     }
 
-    // Check workspace exists
+    // Check workspace
     const workspace = await workspaceRepository.findOne({
       where: { id: storeroom.workspaceId },
       relations: ["members"],
@@ -351,96 +362,70 @@ const getAllLocations = async (req, res) => {
       });
     }
 
-    // Check user access (commented out as per existing pattern)
-    // if (!canManageWorkspace(req.user, workspace)) {
-    //   return res.status(403).json({
-    //     message: "Only workspace owners or admins can get locations",
-    //     data: null,
-    //     error: "Access denied",
-    //   });
-    // }
+    // Apply filters in memory
+    let items = location.items || [];
 
-    // Build search conditions
-    const whereConditions = {
-      storeroomId: storeroomId,
-    };
-
-    // Add search filters
-    const searchConditions = [];
-    
     if (search && search.trim()) {
-      const searchTerm = `%${search.trim()}%`;
-      searchConditions.push(
-        { ...whereConditions, name: Like(searchTerm) },
-        { ...whereConditions, description: Like(searchTerm) },
-        { ...whereConditions, type: Like(searchTerm) }
+      const searchTerm = search.trim().toLowerCase();
+      items = items.filter(
+        (i) =>
+          i.name.toLowerCase().includes(searchTerm) ||
+          (i.description && i.description.toLowerCase().includes(searchTerm)) ||
+          (i.sku && i.sku.toLowerCase().includes(searchTerm)) ||
+          (i.barcode && i.barcode.toLowerCase().includes(searchTerm)) ||
+          (i.category && i.category.toLowerCase().includes(searchTerm)) ||
+          (i.brand && i.brand.toLowerCase().includes(searchTerm))
       );
     }
 
-    // Add type filter
-    if (type && type.trim()) {
-      whereConditions.type = Like(`%${type.trim()}%`);
+    if (category && category.trim()) {
+      const categoryTerm = category.trim().toLowerCase();
+      items = items.filter(
+        (i) => i.category && i.category.toLowerCase().includes(categoryTerm)
+      );
     }
 
-    // Get total count for pagination metadata
-    let totalCount;
-    if (searchConditions.length > 0) {
-      totalCount = await locationRepository.count({
-        where: searchConditions,
-      });
-    } else {
-      totalCount = await locationRepository.count({
-        where: whereConditions,
-      });
-    }
-    
-    // Fetch paginated locations with their associated relations
-    let locations;
-    if (searchConditions.length > 0) {
-      locations = await locationRepository.find({
-        where: searchConditions,
-        relations: ["storeroom", "items"],
-        skip: skip,
-        take: limit,
-        order: { createdAt: "DESC" }, // Order by creation date, newest first
-      });
-    } else {
-      locations = await locationRepository.find({
-        where: whereConditions,
-        relations: ["storeroom", "items"],
-        skip: skip,
-        take: limit,
-        order: { createdAt: "DESC" }, // Order by creation date, newest first
-      });
+    if (brand && brand.trim()) {
+      const brandTerm = brand.trim().toLowerCase();
+      items = items.filter(
+        (i) => i.brand && i.brand.toLowerCase().includes(brandTerm)
+      );
     }
 
+    // Sort by createdAt (newest first)
+    items = items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    // Pagination
+    const totalCount = items.length;
     const totalPages = Math.ceil(totalCount / limit);
-    const hasNextPage = page < totalPages;
-    const hasPreviousPage = page > 1;
+    const skip = (page - 1) * limit;
+
+    const paginatedItems = items.slice(skip, skip + limit);
 
     res.status(200).json({
-      message: "Locations fetched successfully",
-      data: { 
-        locations: locations,
+      message: "Items fetched successfully",
+      data: {
+        items: paginatedItems,
         pagination: {
           currentPage: page,
-          totalPages: totalPages,
+          totalPages,
           totalItems: totalCount,
           itemsPerPage: limit,
-          hasNextPage: hasNextPage,
-          hasPreviousPage: hasPreviousPage,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
         },
         filters: {
           search: search || null,
-          type: type || null,
-        }
+          category: category || null,
+          brand: brand || null,
+        },
       },
       error: false,
     });
   } catch (error) {
-    console.error("Error getting locations:", error);
+    console.error("Error getting items:", error);
     res.status(500).json({
-      message: "Failed to get locations",
+      message: "Failed to get items",
       data: null,
       error: error.message,
     });
@@ -452,7 +437,7 @@ const getAllLocations = async (req, res) => {
 module.exports = {
   createLocation,
   getLocationById,
-  getAllLocations,
   updateLocation,
   deleteLocation,
+  getLocationItems,
 };

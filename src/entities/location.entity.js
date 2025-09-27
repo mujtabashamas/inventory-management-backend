@@ -26,7 +26,7 @@ module.exports = new EntitySchema({
     },
     image: {
       type: "varchar",
-      length: 255,
+      length: 2550000,
       nullable: true,
     },
     storeroomId: {

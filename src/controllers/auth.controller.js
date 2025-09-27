@@ -28,6 +28,8 @@ const register = async (req, res, next) => {
       invitation,
     } = req.body;
 
+    console.log("invitation", invitation);
+
     // Validation
     if (!email || !password) {
       return res.status(400).json({
@@ -91,21 +93,28 @@ const register = async (req, res, next) => {
 
     // 🔑 Handle invitation logic
     if (invitation) {
+      console.log("invitation", invitation);
       const workspace = await workspaceRepository.findOne({
         where: { inviteCode: invitation },
-        relations: ["members"], // so we can push new member
+        relations: ["members"],
       });
 
       if (workspace) {
-        // check if user is invited or not
-        const isInvited = workspace.invitedMembers.includes(savedUser.email);
-        if (!isInvited) {
+        console.log("workspace", workspace);
+
+        // Find invite object for this email
+        const inviteObj = workspace.invitedMembers?.find(
+          (inv) => inv.email === savedUser.email
+        );
+
+        if (!inviteObj) {
           return res.status(403).json({
             message: "You are not invited to this workspace",
             data: null,
             error: "You are not invited to this workspace",
           });
         }
+
         // Add user as member if not already
         const isAlreadyMember = workspace.members.some(
           (m) => m.id === savedUser.id
@@ -114,19 +123,16 @@ const register = async (req, res, next) => {
           workspace.members.push(savedUser);
         }
 
-        // Remove from invitedMembers JSON (if present)
-        if (
-          workspace.invitedMembers &&
-          Array.isArray(workspace.invitedMembers)
-        ) {
-          workspace.invitedMembers = workspace.invitedMembers.filter(
-            (emailAddr) => emailAddr !== savedUser.email
-          );
-        }
+        // Remove from invitedMembers
+        workspace.invitedMembers = workspace.invitedMembers.filter(
+          (inv) => inv.email !== savedUser.email
+        );
+
+        // Assign userType from invitation role
+        savedUser.userType = inviteObj.role;
+        savedUser.isOnboarded = true;
 
         await workspaceRepository.save(workspace);
-
-        savedUser.isOnboarded = true;
         await userRepository.save(savedUser);
       }
     }
@@ -212,6 +218,7 @@ const login = async (req, res, next) => {
     // Find user
     const user = await userRepository.findOne({
       where: { email },
+      relations: ["workspaces"],
     });
 
     if (!user) {
@@ -312,6 +319,7 @@ const login = async (req, res, next) => {
           isOnboarded: user.isOnboarded,
           isVerified: user.isVerified,
           role: user.role,
+          workspaces: user.workspaces,
         },
       },
       error: false,
@@ -327,9 +335,14 @@ const login = async (req, res, next) => {
 };
 
 const getMe = async (req, res, next) => {
-  try {   
-    let user = req.user;
-    
+  try {
+    let userId = req.user.id;
+    const userRepository = AppDataSource.getRepository(User);
+    const user = await userRepository.findOne({
+      where: { id: userId },
+      relations: ["workspaces"],
+    });
+    console.log("user", user);
     return res
       .status(200)
       .json({ message: "User fetched successfully", data: user, error: false });

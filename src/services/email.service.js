@@ -1,4 +1,4 @@
-const { Resend } = require('resend');
+const { Resend } = require("resend");
 const CONSTANTS = require("../constants");
 
 const resend = new Resend(CONSTANTS.RESEND_API_KEY);
@@ -15,27 +15,29 @@ async function sendEmail(to, subject, html) {
 
   try {
     const { data, error } = await resend.emails.send({
-      from: 'INVENTORY Team <team@example.com>',
+      from: "INVENTORY Team <team@example.com>",
       to: [to],
       subject,
       html,
     });
 
     if (error) {
-      console.error('Resend email error:', error);
+      console.error("Resend email error:", error);
       return { success: false, error: error.message };
     }
 
-    console.log('Email sent successfully:', data);
+    console.log("Email sent successfully:", data);
     return { success: true, data };
   } catch (error) {
-    console.error('Email sending failed:', error);
+    console.error("Email sending failed:", error);
     return { success: false, error: error.message };
   }
 }
 
 async function sendPasswordResetEmail(email, resetToken) {
-  const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
+  const resetUrl = `${
+    process.env.FRONTEND_URL || "http://localhost:3000"
+  }/reset-password?token=${resetToken}`;
   const html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8f9fa; padding: 20px;">
           <div style="background: linear-gradient(135deg, #1E3A5F 0%, #2C4A7A 50%, #008C8C 100%); padding: 30px; border-radius: 15px; text-align: center; margin-bottom: 20px;">
@@ -103,7 +105,7 @@ async function sendPasswordResetEmail(email, resetToken) {
         </div>
       `;
 
-  return await sendEmail(email, 'Password Reset Code - INVENTORY', html);
+  return await sendEmail(email, "Password Reset Code - INVENTORY", html);
 }
 
 async function sendLoginVerificationEmail(email, verificationCode) {
@@ -165,7 +167,7 @@ async function sendLoginVerificationEmail(email, verificationCode) {
         </div>
       `;
 
-  return await sendEmail(email, 'Login Verification Code - INVENTORY', html);
+  return await sendEmail(email, "Login Verification Code - INVENTORY", html);
 }
 
 async function sendWelcomeEmail(email, firstName) {
@@ -191,7 +193,9 @@ async function sendWelcomeEmail(email, firstName) {
           </div>
 
           <div style="background-color: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-            <h2 style="color: #1E3A5F; font-size: 24px; margin-bottom: 20px;">Welcome to INVENTORY${firstName ? `, ${firstName}` : ''}! 🎉</h2>
+            <h2 style="color: #1E3A5F; font-size: 24px; margin-bottom: 20px;">Welcome to INVENTORY${
+              firstName ? `, ${firstName}` : ""
+            }! 🎉</h2>
 
             <p style="color: #333; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
               We’re excited to have you on board. Your account has been created successfully, and you’re ready to start managing your inventory with ease.
@@ -220,7 +224,7 @@ async function sendWelcomeEmail(email, firstName) {
         </div>
       `;
 
-  return await sendEmail(email, 'Welcome to INVENTORY 🎉', html);
+  return await sendEmail(email, "Welcome to INVENTORY 🎉", html);
 }
 
 async function sendEmailVerificationEmail(email, verificationCode) {
@@ -276,11 +280,19 @@ async function sendEmailVerificationEmail(email, verificationCode) {
         </div>
       `;
 
-  return await sendEmail(email, 'Email Verification Code - INVENTORY', html);
+  return await sendEmail(email, "Email Verification Code - INVENTORY", html);
 }
 
-async function sendWorkspaceInvitationEmail(email, workspaceName, inviterEmail, invitationToken) {
-  const invitationUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/register?invitation=${invitationToken}`;
+async function sendWorkspaceInvitationEmail(
+  email,
+  workspaceName,
+  inviterEmail,
+  invitationToken,
+  userRole
+) {
+  const invitationUrl = `${
+    process.env.FRONTEND_URL || "http://localhost:3000"
+  }/register?invitation=${invitationToken}&role=${userRole}`;
 
   const html = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8f9fa; padding: 20px;">
@@ -307,7 +319,7 @@ async function sendWorkspaceInvitationEmail(email, workspaceName, inviterEmail, 
             <h2 style="color: #1E3A5F; font-size: 24px; margin-bottom: 20px;">You're Invited to Join ${workspaceName}! 🎉</h2>
 
             <p style="color: #333; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-              <strong>${inviterEmail}</strong> has invited you to join the <strong>${workspaceName}</strong> workspace on INVENTORY</strong>.
+              <strong>${inviterEmail}</strong> has invited you to join the <strong>${workspaceName}</strong> workspace as ${userRole} on INVENTORY</strong>.
             </p>
 
             <p style="color: #666; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
@@ -355,7 +367,11 @@ async function sendWorkspaceInvitationEmail(email, workspaceName, inviterEmail, 
         </div>
       `;
 
-  return await sendEmail(email, `You're invited to join ${workspaceName} on INVENTORY`, html);
+  return await sendEmail(
+    email,
+    `You're invited to join ${workspaceName} on INVENTORY`,
+    html
+  );
 }
 
 module.exports = {
@@ -363,5 +379,5 @@ module.exports = {
   sendWelcomeEmail,
   sendEmailVerificationEmail,
   sendLoginVerificationEmail,
-  sendWorkspaceInvitationEmail
+  sendWorkspaceInvitationEmail,
 };

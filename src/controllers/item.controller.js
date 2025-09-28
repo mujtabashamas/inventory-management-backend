@@ -31,6 +31,18 @@ const createItem = async (req, res) => {
       locationId,
     } = req.body;
 
+    // no itmew iwth same name
+    const itemRepository = AppDataSource.getRepository(Item);
+    const oldItem = await itemRepository.findOne({
+      where: { name },
+    });
+    if (oldItem) {
+      return res.status(400).json({
+        message: "Item with same name already exists",
+        data: null,
+        error: "Item with same name already exists",
+      });
+    }
     // check location id exist or not
     const locationRepository = AppDataSource.getRepository(Location);
     const location = await locationRepository.findOne({
@@ -44,7 +56,6 @@ const createItem = async (req, res) => {
       });
     }
 
-    const itemRepository = AppDataSource.getRepository(Item);
     const item = await itemRepository.create({
       name,
       description,

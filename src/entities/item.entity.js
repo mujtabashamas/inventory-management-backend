@@ -86,10 +86,6 @@ module.exports = new EntitySchema({
       type: "uuid",
       nullable: false,
     },
-    isActive: {
-      type: "boolean",
-      default: true,
-    },
     createdBy: {
       type: "uuid",
       nullable: true, // track user who created the item

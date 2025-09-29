@@ -26,13 +26,13 @@ module.exports = new EntitySchema({
     sku: {
       type: "varchar",
       length: 100,
-      unique: true,
+      // unique: true,
       nullable: true, // Stock Keeping Unit (custom code)
     },
     barcode: {
       type: "varchar",
       length: 255,
-      unique: true,
+      // unique: true,
       nullable: true,
     },
     quantity: {

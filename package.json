@@ -27,7 +27,8 @@
     "pg": "^8.11.3",
     "reflect-metadata": "^0.1.13",
     "resend": "^6.0.3",
-    "typeorm": "^0.3.17"
+    "typeorm": "^0.3.17",
+    "zod": "^4.1.11"
   },
   "devDependencies": {
     "nodemon": "^3.0.2"

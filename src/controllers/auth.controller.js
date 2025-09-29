@@ -28,6 +28,8 @@ const register = async (req, res, next) => {
       invitation,
     } = req.body;
 
+    console.log("invitation", invitation);
+
     // Validation
     if (!email || !password) {
       return res.status(400).json({
@@ -87,26 +89,32 @@ const register = async (req, res, next) => {
     savedUser.emailVerificationToken = verificationToken;
     savedUser.emailVerificationExpires = verificationExpiry;
     console.log("emailVerificationToken", savedUser.emailVerificationToken);
-    console.log("emailVerificationExpires", savedUser.emailVerificationExpires);
     await userRepository.save(savedUser);
 
     // 🔑 Handle invitation logic
     if (invitation) {
+      console.log("invitation", invitation);
       const workspace = await workspaceRepository.findOne({
         where: { inviteCode: invitation },
-        relations: ["members"], // so we can push new member
+        relations: ["members"],
       });
 
       if (workspace) {
-        // check if user is invited or not
-        const isInvited = workspace.invitedMembers.includes(savedUser.email);
-        if (!isInvited) {
+        console.log("workspace", workspace);
+
+        // Find invite object for this email
+        const inviteObj = workspace.invitedMembers?.find(
+          (inv) => inv.email === savedUser.email
+        );
+
+        if (!inviteObj) {
           return res.status(403).json({
             message: "You are not invited to this workspace",
             data: null,
             error: "You are not invited to this workspace",
           });
         }
+
         // Add user as member if not already
         const isAlreadyMember = workspace.members.some(
           (m) => m.id === savedUser.id
@@ -115,19 +123,16 @@ const register = async (req, res, next) => {
           workspace.members.push(savedUser);
         }
 
-        // Remove from invitedMembers JSON (if present)
-        if (
-          workspace.invitedMembers &&
-          Array.isArray(workspace.invitedMembers)
-        ) {
-          workspace.invitedMembers = workspace.invitedMembers.filter(
-            (emailAddr) => emailAddr !== savedUser.email
-          );
-        }
+        // Remove from invitedMembers
+        workspace.invitedMembers = workspace.invitedMembers.filter(
+          (inv) => inv.email !== savedUser.email
+        );
+
+        // Assign userType from invitation role
+        savedUser.userType = inviteObj.role;
+        savedUser.isOnboarded = true;
 
         await workspaceRepository.save(workspace);
-
-        savedUser.isOnboarded = true;
         await userRepository.save(savedUser);
       }
     }
@@ -213,6 +218,7 @@ const login = async (req, res, next) => {
     // Find user
     const user = await userRepository.findOne({
       where: { email },
+      relations: ["workspaces"],
     });
 
     if (!user) {
@@ -313,6 +319,7 @@ const login = async (req, res, next) => {
           isOnboarded: user.isOnboarded,
           isVerified: user.isVerified,
           role: user.role,
+          workspaces: user.workspaces,
         },
       },
       error: false,
@@ -329,91 +336,20 @@ const login = async (req, res, next) => {
 
 const getMe = async (req, res, next) => {
   try {
-    const userId = req.user.id;
+    let userId = req.user.id;
     const userRepository = AppDataSource.getRepository(User);
-
     const user = await userRepository.findOne({
       where: { id: userId },
-      select: [
-        "id",
-        "email",
-        "firstName",
-        "lastName",
-        "phone",
-        "role",
-        "userType",
-        "isActive",
-        "isVerified",
-        "createdAt",
-      ],
       relations: ["workspaces"],
     });
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-        data: null,
-        error: "User not found",
-      });
-    }
-
-    console.log(user);
-
-    res
+    console.log("user", user);
+    return res
       .status(200)
       .json({ message: "User fetched successfully", data: user, error: false });
   } catch (err) {
     console.error(err);
     res.status(500).json({
       message: "User fetch failed",
-      data: null,
-      error: err.message,
-    });
-  }
-};
-
-const getProfile = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-
-    const userRepository = AppDataSource.getRepository(User);
-    const user = await userRepository.findOne({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-        data: null,
-        error: "User not found",
-      });
-    }
-
-    res.status(200).json({
-      message: "Profile fetched successfully",
-      data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          userType: user.userType,
-          isOnboarded: user.isOnboarded,
-          bio: user.bio,
-          avatar: user.avatar,
-          phone: user.phone,
-          dateOfBirth: user.dateOfBirth,
-          address: user.address,
-          preferences: user.preferences,
-          isPublic: user.isPublic,
-        },
-      },
-      error: false,
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({
-      message: "Profile fetch failed",
       data: null,
       error: err.message,
     });

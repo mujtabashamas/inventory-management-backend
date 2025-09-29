@@ -1,7 +1,9 @@
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
 const Workspace = require("../entities/workspace.entity");
+const Storeroom = require("../entities/storeroom.entity");
 const { sendWorkspaceInvitationEmail } = require("../services/email.service");
+const { canManageWorkspace } = require("../utils/workspaceAuth");
 
 function generateInviteCode(length = 6) {
   const chars = "0123456789";
@@ -112,12 +114,11 @@ const createWorkspace = async (req, res) => {
 const getWorkspaceById = async (req, res) => {
   try {
     const { workspaceId } = req.params;
-    const userId = req.user.id;
 
     const workspaceRepository = AppDataSource.getRepository(Workspace);
     const workspace = await workspaceRepository.findOne({
       where: { id: workspaceId },
-      relations: ["members"],
+      relations: ["members", "storerooms"],
     });
 
     if (!workspace) {
@@ -129,10 +130,12 @@ const getWorkspaceById = async (req, res) => {
     }
 
     // Check if user has access to this workspace (owner for now)
-    if (workspace.ownerId !== userId) {
-      return res
-        .status(403)
-        .json({ message: "Access denied", data: null, error: "Access denied" });
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res.status(403).json({
+        message: "Only workspace owners or admins can see workspace details",
+        data: null,
+        error: "Access denied",
+      });
     }
 
     res.status(200).json({
@@ -149,6 +152,7 @@ const getWorkspaceById = async (req, res) => {
           website: workspace.website,
           isActive: workspace.isActive,
           members: workspace.members,
+          storerooms: workspace.storerooms,
           inviteCode: workspace.inviteCode,
           invitedMembers: workspace.invitedMembers,
           createdAt: workspace.createdAt,
@@ -197,11 +201,11 @@ const updateWorkspace = async (req, res) => {
     }
 
     // Check if user is the owner
-    if (workspace.ownerId !== userId) {
+    if (!canManageWorkspace(req.user, workspace)) {
       return res.status(403).json({
-        message: "Only workspace owners can update workspace details",
+        message: "Only workspace owners or admins can update workspace details",
         data: null,
-        error: "Only workspace owners can update workspace details",
+        error: "Access denied",
       });
     }
 
@@ -297,11 +301,11 @@ const deleteWorkspace = async (req, res) => {
     }
 
     // Check if user is owner OR admin
-    if (workspace.ownerId !== userId && userRole !== "admin") {
+    if (!canManageWorkspace(req.user, workspace)) {
       return res.status(403).json({
-        message: "Only workspace owners or admins can delete workspaces",
+        message: "Only workspace owners or admins can deletee workspaces",
         data: null,
-        error: "Only workspace owners or admins can delete workspaces",
+        error: "Access denied",
       });
     }
 
@@ -326,7 +330,7 @@ const deleteWorkspace = async (req, res) => {
 const addUserToWorkspace = async (req, res) => {
   try {
     const { workspaceId } = req.params;
-    const { emails } = req.body; // <-- now expecting an array
+    const { emails, userRole } = req.body; // expecting array of emails
 
     if (!Array.isArray(emails) || emails.length === 0) {
       return res.status(400).json({
@@ -350,7 +354,15 @@ const addUserToWorkspace = async (req, res) => {
       });
     }
 
-    if (!workspace.invitedMembers) {
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res.status(400).json({
+        message: "Only workspace owners or admins can invite members",
+        data: null,
+        error: "Access denied",
+      });
+    }
+
+    if (!Array.isArray(workspace.invitedMembers)) {
       workspace.invitedMembers = [];
     }
 
@@ -373,7 +385,9 @@ const addUserToWorkspace = async (req, res) => {
       }
 
       // Skip if already invited
-      const isAlreadyInvited = workspace.invitedMembers.includes(email);
+      const isAlreadyInvited = workspace.invitedMembers.some(
+        (inv) => inv.email === email
+      );
       if (isAlreadyInvited) {
         invitedResults.push({ email, status: "already_invited" });
         continue;
@@ -384,11 +398,12 @@ const addUserToWorkspace = async (req, res) => {
         email,
         workspace.name,
         `${req.user.firstName} ${req.user.lastName}` || req.user.email,
-        workspace.inviteCode
+        workspace.inviteCode,
+        userRole
       );
 
-      // Add to invitedMembers
-      workspace.invitedMembers.push(email);
+      // Add to invitedMembers as object
+      workspace.invitedMembers.push({ email, role: userRole });
       invitedResults.push({ email, status: "invited" });
     }
 
@@ -411,11 +426,11 @@ const addUserToWorkspace = async (req, res) => {
 
 const removeUserFromWorkspace = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const actingUserId = req.user.id;
     const { workspaceId, memberId } = req.params;
 
-    const userRepository = AppDataSource.getRepository(User);
     const workspaceRepository = AppDataSource.getRepository(Workspace);
+    const userRepository = AppDataSource.getRepository(User);
 
     const workspace = await workspaceRepository.findOne({
       where: { id: workspaceId },
@@ -430,22 +445,19 @@ const removeUserFromWorkspace = async (req, res) => {
       });
     }
 
-    // Check if user is the owner
-    if (userId !== workspace.ownerId) {
-      return res
-        .status(400)
-        .json({ message: "Access denied", data: null, error: "Access denied" });
-    }
+    // Find the acting user inside the workspace
+    const actingUser = workspace.members.find((m) => m.id === actingUserId);
+    const targetUser = workspace.members.find((m) => m.id === memberId);
 
-    if (memberId === userId) {
-      return res.status(400).json({
-        message: "Cannot remove owner of the workspace",
+    if (!actingUser) {
+      return res.status(403).json({
+        message: "You are not part of this workspace",
         data: null,
-        error: "Cannot remove owner of the workspace",
+        error: "Access denied",
       });
     }
 
-    if (!workspace.members.some((user) => user.id === memberId)) {
+    if (!targetUser) {
       return res.status(404).json({
         message: "User not found in workspace",
         data: null,
@@ -453,14 +465,45 @@ const removeUserFromWorkspace = async (req, res) => {
       });
     }
 
+    // Prevent removing yourself as owner
+    if (actingUserId === memberId && actingUser.role === "owner") {
+      return res.status(400).json({
+        message: "Owner cannot remove themselves from the workspace",
+        data: null,
+        error: "Cannot remove owner",
+      });
+    }
+
+    // Permission rules
+    if (actingUser.role === "owner") {
+      // owner can remove anyone
+    } else if (actingUser.role === "admin") {
+      // admin can only remove technicians
+      if (targetUser.role !== "technician") {
+        return res.status(403).json({
+          message: "Admins can only remove technicians",
+          data: null,
+          error: "Access denied",
+        });
+      }
+    } else {
+      // any other role cannot remove
+      return res.status(403).json({
+        message: "You do not have permission to remove this member",
+        data: null,
+        error: "You do not have permission to remove this member",
+      });
+    }
+
+    // Remove the member
     workspace.members = workspace.members.filter(
       (user) => user.id !== memberId
     );
     await workspaceRepository.save(workspace);
 
     res.status(200).json({
-      message: "User removed from workspace",
-      data: null,
+      message: `User ${targetUser.email} removed from workspace`,
+      data: { memberId },
       error: false,
     });
   } catch (err) {
@@ -475,10 +518,8 @@ const removeUserFromWorkspace = async (req, res) => {
 
 const removeInvitedMemberFromWorkspace = async (req, res) => {
   try {
-    const userId = req.user.id;
     const { workspaceId, email } = req.params;
 
-    const userRepository = AppDataSource.getRepository(User);
     const workspaceRepository = AppDataSource.getRepository(Workspace);
 
     const workspace = await workspaceRepository.findOne({
@@ -494,43 +535,284 @@ const removeInvitedMemberFromWorkspace = async (req, res) => {
       });
     }
 
-    // Check if user is the owner
-    if (userId !== workspace.ownerId) {
-      return res
-        .status(400)
-        .json({ message: "Access denied", data: null, error: "Access denied" });
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res.status(403).json({
+        message: "Only workspace owners or admins can remove invited members",
+        data: null,
+        error: "Access denied",
+      });
     }
 
+    // Prevent removing the workspace owner by email
     if (email === req.user.email) {
       return res.status(400).json({
-        message: "Cannot remove owner of the workspace",
+        message: "Cannot remove yourself as owner",
         data: null,
         error: "Cannot remove owner of the workspace",
       });
     }
 
-    if (!workspace.invitedMembers.some((user) => user === email)) {
+    // Check if the user is actually invited
+    const isInvited = workspace.invitedMembers?.some(
+      (inv) => inv.email === email
+    );
+
+    if (!isInvited) {
       return res.status(404).json({
-        message: "User not found in workspace",
+        message: "User not found in invited members",
         data: null,
-        error: "User not found in workspace",
+        error: "User not found in invited members",
       });
     }
 
+    // Remove from invitedMembers
     workspace.invitedMembers = workspace.invitedMembers.filter(
-      (user) => user !== email
+      (inv) => inv.email !== email
     );
+
     await workspaceRepository.save(workspace);
 
     res.status(200).json({
-      message: "User removed from workspace",
+      message: "Invited member removed successfully",
+      data: { email },
+      error: false,
+    });
+  } catch (err) {
+    console.error("Error removing invited member from workspace:", err);
+    res.status(500).json({
+      message: "Error removing invited member from workspace",
+      data: null,
+      error: err.message,
+    });
+  }
+};
+
+const assignUserType = async (req, res) => {
+  try {
+    const { workspaceId } = req.params;
+    const { userId, type } = req.body;
+
+    console.log("1\n\n\n\n");
+    const workspaceRepo = AppDataSource.getRepository("Workspace");
+    const workspace = await workspaceRepo.findOne({
+      where: { id: workspaceId },
+      relations: ["members"],
+    });
+
+    if (!workspace) {
+      return res.status(404).json({
+        message: "Workspace not found",
+        data: null,
+        error: "Workspace not found",
+      });
+    }
+
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res.status(400).json({
+        message: "Only workspace owners or admins can assign user types",
+        data: null,
+        error: "Access denied",
+      });
+    }
+
+    if (userId === req.user.id) {
+      return res.status(400).json({
+        message: "Cannot assign user type to owner",
+        data: null,
+        error: "Cannot assign user type to owner",
+      });
+    }
+
+    if (type !== "technician" && type !== "admin") {
+      return res.status(400).json({
+        message: "Invalid user type",
+        data: null,
+        error: "Invalid user type",
+      });
+    }
+
+    const userRepo = AppDataSource.getRepository("User");
+    const user = await userRepo.findOne({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+        data: null,
+        error: "User not found",
+      });
+    }
+    if (user.userType !== type) {
+      user.userType = type;
+      await userRepo.save(user);
+    }
+
+    res.status(200).json({
+      message: "User type updated successfully",
       data: null,
       error: false,
     });
   } catch (err) {
-    console.error("Error removing user from workspace:", err);
+    console.error("Error assigning user type:", err);
     res.status(500).json({
-      message: "Error removing user from workspace",
+      message: "Error assigning user type",
+      data: null,
+      error: err.message,
+    });
+  }
+};
+
+const getWorkspaceMembers = async (req, res) => {
+  try {
+    const { workspaceId } = req.params;
+    const workspaceRepo = AppDataSource.getRepository("Workspace");
+
+    const workspace = await workspaceRepo.findOne({
+      where: { id: workspaceId },
+      relations: ["members"],
+    });
+
+    if (!workspace) {
+      return res.status(404).json({
+        message: "Workspace not found",
+        data: null,
+        error: "Workspace not found",
+      });
+    }
+
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res.status(400).json({
+        message: "Only workspace owners or admins can assign user types",
+        data: null,
+        error: "Access denied",
+      });
+    }
+
+    res.status(200).json({
+      message: "Workspace members retrieved successfully",
+      data: {
+        members: workspace.members,
+        invitedMembers: workspace.invitedMembers,
+      },
+      error: false,
+    });
+  } catch (err) {
+    console.error("Error getting workspace members:", err);
+    res.status(500).json({
+      message: "Error getting workspace members",
+      data: null,
+      error: err.message,
+    });
+  }
+};
+
+const getWorkspaceStorerooms = async (req, res) => {
+  try {
+    const user = req.user;
+    const { search, type } = req.query;
+    const workspace = user?.workspace;
+
+    // Extract pagination params
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    if (page < 1) {
+      return res.status(400).json({
+        message: "Page number must be greater than 0",
+        data: null,
+        error: "Invalid page number",
+      });
+    }
+
+    if (limit < 1 || limit > 100) {
+      return res.status(400).json({
+        message: "Limit must be between 1 and 100",
+        data: null,
+        error: "Invalid limit",
+      });
+    }
+
+    if (!workspace) {
+      return res.status(404).json({
+        message: "Workspace not found",
+        data: null,
+        error: "Workspace not found",
+      });
+    }
+
+    if (!canManageWorkspace(req.user, workspace)) {
+      return res.status(403).json({
+        message: "Only workspace owners or admins can view storerooms",
+        data: null,
+        error: "Access denied",
+      });
+    }
+
+    // Use Storeroom repository for database-level filtering, sorting, and pagination
+    const storeroomRepository = AppDataSource.getRepository(Storeroom);
+
+    // Build query conditions
+    const whereConditions = { workspaceId: workspace.id };
+    const queryBuilder = storeroomRepository.createQueryBuilder("storeroom");
+
+    queryBuilder.where("storeroom.workspaceId = :workspaceId", { workspaceId: workspace.id });
+
+    // Apply search filter
+    if (search) {
+      const searchTerm = `%${search.trim()}%`;
+      queryBuilder.andWhere(
+        "(LOWER(storeroom.name) LIKE LOWER(:search) OR " +
+        "LOWER(storeroom.description) LIKE LOWER(:search) OR " +
+        "LOWER(storeroom.location) LIKE LOWER(:search))",
+        { search: searchTerm }
+      );
+    }
+
+    // Apply type filter
+    if (type) {
+      queryBuilder.andWhere("LOWER(storeroom.type) LIKE LOWER(:type)", {
+        type: `%${type.trim()}%`
+      });
+    }
+
+    // Default sorting by createdAt (newest first)
+    queryBuilder.orderBy("storeroom.createdAt", "DESC");
+
+    // Get total count for pagination
+    const totalCount = await queryBuilder.getCount();
+    const totalPages = Math.ceil(totalCount / limit);
+    const skip = (page - 1) * limit;
+
+    // Apply pagination
+    const paginatedStorerooms = await queryBuilder
+      .skip(skip)
+      .take(limit)
+      .getMany();
+
+    res.status(200).json({
+      message: "Workspace storerooms retrieved successfully",
+      data: {
+        storerooms: paginatedStorerooms,
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalItems: totalCount,
+          itemsPerPage: limit,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+        },
+        filters: {
+          search: search || null,
+          type: type || null,
+        },
+      },
+      error: false,
+    });
+  } catch (err) {
+    console.error("Error getting workspace storerooms:", err);
+    res.status(500).json({
+      message: "Error getting workspace storerooms",
       data: null,
       error: err.message,
     });
@@ -545,4 +827,7 @@ module.exports = {
   addUserToWorkspace,
   removeUserFromWorkspace,
   removeInvitedMemberFromWorkspace,
+  assignUserType,
+  getWorkspaceMembers,
+  getWorkspaceStorerooms,
 };

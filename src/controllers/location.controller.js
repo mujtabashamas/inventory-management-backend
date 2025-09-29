@@ -1,6 +1,7 @@
 const Location = require("../entities/location.entity");
 const Storeroom = require("../entities/storeroom.entity");
 const Workspace = require("../entities/workspace.entity");
+const Item = require("../entities/item.entity");
 const { AppDataSource } = require("../services/postgres.service");
 const { Like } = require("typeorm");
 
@@ -320,11 +321,11 @@ const getLocationItems = async (req, res) => {
     const locationRepository = AppDataSource.getRepository(Location);
     const storeroomRepository = AppDataSource.getRepository(Storeroom);
     const workspaceRepository = AppDataSource.getRepository(Workspace);
+    const itemRepository = AppDataSource.getRepository(Item);
 
-    // Fetch location with its items
+    // Fetch location (without items relation for now)
     const location = await locationRepository.findOne({
       where: { id: locationId },
-      relations: ["items"], // load items directly
     });
 
     if (!location) {
@@ -362,45 +363,52 @@ const getLocationItems = async (req, res) => {
       });
     }
 
-    // Apply filters in memory
-    let items = location.items || [];
+    // Use Item repository for database-level filtering, sorting, and pagination
+    const queryBuilder = itemRepository.createQueryBuilder("item");
 
-    if (search && search.trim()) {
-      const searchTerm = search.trim().toLowerCase();
-      items = items.filter(
-        (i) =>
-          i.name.toLowerCase().includes(searchTerm) ||
-          (i.description && i.description.toLowerCase().includes(searchTerm)) ||
-          (i.sku && i.sku.toLowerCase().includes(searchTerm)) ||
-          (i.barcode && i.barcode.toLowerCase().includes(searchTerm)) ||
-          (i.category && i.category.toLowerCase().includes(searchTerm)) ||
-          (i.brand && i.brand.toLowerCase().includes(searchTerm))
+    queryBuilder.where("item.locationId = :locationId", { locationId });
+
+    // Apply search filter
+    if (search) {
+      const searchTerm = `%${search.trim()}%`;
+      queryBuilder.andWhere(
+        "(LOWER(item.name) LIKE LOWER(:search) OR " +
+        "LOWER(item.description) LIKE LOWER(:search) OR " +
+        "LOWER(item.sku) LIKE LOWER(:search) OR " +
+        "LOWER(item.barcode) LIKE LOWER(:search) OR " +
+        "LOWER(item.category) LIKE LOWER(:search) OR " +
+        "LOWER(item.brand) LIKE LOWER(:search))",
+        { search: searchTerm }
       );
     }
 
-    if (category && category.trim()) {
-      const categoryTerm = category.trim().toLowerCase();
-      items = items.filter(
-        (i) => i.category && i.category.toLowerCase().includes(categoryTerm)
-      );
+    // Apply category filter
+    if (category) {
+      queryBuilder.andWhere("LOWER(item.category) LIKE LOWER(:category)", {
+        category: `%${category.trim()}%`
+      });
     }
 
-    if (brand && brand.trim()) {
-      const brandTerm = brand.trim().toLowerCase();
-      items = items.filter(
-        (i) => i.brand && i.brand.toLowerCase().includes(brandTerm)
-      );
+    // Apply brand filter
+    if (brand) {
+      queryBuilder.andWhere("LOWER(item.brand) LIKE LOWER(:brand)", {
+        brand: `%${brand.trim()}%`
+      });
     }
 
-    // Sort by createdAt (newest first)
-    items = items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    // Default sorting by createdAt (newest first)
+    queryBuilder.orderBy("item.createdAt", "DESC");
 
-    // Pagination
-    const totalCount = items.length;
+    // Get total count for pagination
+    const totalCount = await queryBuilder.getCount();
     const totalPages = Math.ceil(totalCount / limit);
     const skip = (page - 1) * limit;
 
-    const paginatedItems = items.slice(skip, skip + limit);
+    // Apply pagination
+    const paginatedItems = await queryBuilder
+      .skip(skip)
+      .take(limit)
+      .getMany();
 
     res.status(200).json({
       message: "Items fetched successfully",

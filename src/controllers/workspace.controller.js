@@ -1,6 +1,7 @@
 const { AppDataSource } = require("../services/postgres.service");
 const User = require("../entities/user.entity");
 const Workspace = require("../entities/workspace.entity");
+const Storeroom = require("../entities/storeroom.entity");
 const { sendWorkspaceInvitationEmail } = require("../services/email.service");
 const { canManageWorkspace } = require("../utils/workspaceAuth");
 
@@ -708,8 +709,9 @@ const getWorkspaceMembers = async (req, res) => {
 
 const getWorkspaceStorerooms = async (req, res) => {
   try {
-    const { workspaceId } = req.params;
+    const user = req.user;
     const { search, type } = req.query;
+    const workspace = user?.workspace;
 
     // Extract pagination params
     const page = parseInt(req.query.page) || 1;
@@ -731,14 +733,6 @@ const getWorkspaceStorerooms = async (req, res) => {
       });
     }
 
-    const workspaceRepo = AppDataSource.getRepository(Workspace);
-
-    // Fetch workspace with storerooms + relations
-    const workspace = await workspaceRepo.findOne({
-      where: { id: workspaceId },
-      relations: ["storerooms"],
-    });
-
     if (!workspace) {
       return res.status(404).json({
         message: "Workspace not found",
@@ -755,37 +749,46 @@ const getWorkspaceStorerooms = async (req, res) => {
       });
     }
 
-    // Apply filters in memory
-    let storerooms = workspace.storerooms || [];
+    // Use Storeroom repository for database-level filtering, sorting, and pagination
+    const storeroomRepository = AppDataSource.getRepository(Storeroom);
 
-    if (search && search.trim()) {
-      const searchTerm = search.trim().toLowerCase();
-      storerooms = storerooms.filter(
-        (s) =>
-          s.name.toLowerCase().includes(searchTerm) ||
-          (s.description && s.description.toLowerCase().includes(searchTerm)) ||
-          (s.type && s.type.toLowerCase().includes(searchTerm))
+    // Build query conditions
+    const whereConditions = { workspaceId: workspace.id };
+    const queryBuilder = storeroomRepository.createQueryBuilder("storeroom");
+
+    queryBuilder.where("storeroom.workspaceId = :workspaceId", { workspaceId: workspace.id });
+
+    // Apply search filter
+    if (search) {
+      const searchTerm = `%${search.trim()}%`;
+      queryBuilder.andWhere(
+        "(LOWER(storeroom.name) LIKE LOWER(:search) OR " +
+        "LOWER(storeroom.description) LIKE LOWER(:search) OR " +
+        "LOWER(storeroom.location) LIKE LOWER(:search))",
+        { search: searchTerm }
       );
     }
 
-    if (type && type.trim()) {
-      const typeTerm = type.trim().toLowerCase();
-      storerooms = storerooms.filter(
-        (s) => s.type && s.type.toLowerCase().includes(typeTerm)
-      );
+    // Apply type filter
+    if (type) {
+      queryBuilder.andWhere("LOWER(storeroom.type) LIKE LOWER(:type)", {
+        type: `%${type.trim()}%`
+      });
     }
 
-    // Sort (newest first by createdAt)
-    storerooms = storerooms.sort(
-      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
-    );
+    // Default sorting by createdAt (newest first)
+    queryBuilder.orderBy("storeroom.createdAt", "DESC");
 
-    // Pagination
-    const totalCount = storerooms.length;
+    // Get total count for pagination
+    const totalCount = await queryBuilder.getCount();
     const totalPages = Math.ceil(totalCount / limit);
     const skip = (page - 1) * limit;
 
-    const paginatedStorerooms = storerooms.slice(skip, skip + limit);
+    // Apply pagination
+    const paginatedStorerooms = await queryBuilder
+      .skip(skip)
+      .take(limit)
+      .getMany();
 
     res.status(200).json({
       message: "Workspace storerooms retrieved successfully",
